@@ -82,7 +82,7 @@ export function Home(props: { onOpened: () => void; onAdd: () => void; onEdit: (
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
         <h1>
           Hotels
-          <Hint text="Open a hotel to work on its migration. Each hotel has its own folder for each system: its connection, mapping, job store and run files. The UAT and production systems of a hotel never share them; a red PRODUCTION badge marks the live system." />
+          <Hint text="Open a hotel to work on its migration. The UAT and production systems of a hotel each have their own folder; a red PRODUCTION badge marks the live system." />
         </h1>
         <button type="button" className="n-btn primary" onClick={props.onAdd}>
           Add hotel
@@ -126,7 +126,7 @@ export function Home(props: { onOpened: () => void; onAdd: () => void; onEdit: (
                 className="n-btn"
                 disabled={!!busy || !!props.locked}
                 onClick={() => open(h.key, props.onEdit)}
-                title={props.locked || "This hotel's OPERA Cloud address and OHIP keys (.env); secrets are never shown. Opens the hotel; the connection test runs after a save."}
+                title={props.locked || "This hotel's OPERA Cloud address and keys; secrets are never shown. The connection test runs after a save."}
               >
                 Edit
               </button>
@@ -209,10 +209,10 @@ export function AddHotel(props: { onDone: (key: string) => void; onCancel: () =>
         )}
         <p className="n-dim">
           Folder: <span className="mono">hotels/{(hotelId || 'HOTELID') + (prod ? '-PRD' : '-UAT')}</span>
-          <Hint text="Only the mapping files are copied: no keys, tokens or settings. Tick Production system only for the live hotel: you type the Hotel ID again to confirm, and that hotel then shows a red PRODUCTION badge on every screen." />
+          <Hint text="Only the mapping files are copied: no keys or settings. Tick Production system only for the live hotel (you type the Hotel ID again to confirm)." />
         </p>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className={'n-btn primary' + (prod ? ' danger' : '')} disabled={!ready || busy} onClick={save}>
+          <button type="button" className={'n-btn primary' + (prod ? ' danger' : '')} disabled={!ready || busy} onClick={save} title={busy ? 'Adding…' : hotelId === '' ? 'Type the Hotel ID first' : prod && confirmId.trim().toUpperCase() !== hotelId ? 'Type the Hotel ID again to confirm' : hotels.length > 0 && from === '' ? 'Choose the hotel to copy the mapping from' : undefined}>
             {busy ? 'Adding…' : prod ? 'Add production hotel' : 'Add hotel'}
           </button>
           <button type="button" className="n-btn" onClick={props.onCancel}>

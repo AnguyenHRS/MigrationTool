@@ -41,7 +41,7 @@ export function outcome(o: ResolveOut): { text: string; tone: 'ok' | 'warn' | 'b
     parts.push(plural(c.refused, 'line') + ' refused' + (first ? ' (line ' + first.line + ': ' + first.problem + ')' : ''))
   }
   parts.push(c.ready + ' ready to apply')
-  if (c.done > 0) parts.push(plural(c.done, 'line') + ' already in the job store')
+  if (c.done > 0) parts.push(plural(c.done, 'line') + ' already recorded')
   return { text: parts.join('; ') + '.', tone: c.refused > 0 ? (c.ready > 0 ? 'warn' : 'bad') : c.ready > 0 ? 'ok' : 'warn' }
 }
 
@@ -49,7 +49,7 @@ export function outcome(o: ResolveOut): { text: string; tone: 'ok' | 'warn' | 'b
 export function appliedText(o: ResolveOut): string {
   const w = o.written ?? 0
   const refused = o.counts.refused > 0 ? ' ' + plural(o.counts.refused, 'line') + ' refused, not written: fix them and apply again.' : ''
-  return plural(w, 'record') + ' written to the job store as resolved by hand; nothing was sent to OPERA Cloud.' + refused
+  return plural(w, 'record') + ' recorded as resolved by hand; nothing was sent to OPERA Cloud.' + refused
 }
 
 // sortedLines puts the refused lines first, then the ready ones, then the ones already done.

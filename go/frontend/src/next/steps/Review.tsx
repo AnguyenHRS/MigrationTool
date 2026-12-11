@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { App, askAI, errorText, EventsOn, failure, Issue, output, Result } from '../../api'
 import { IssueTable, ResultFrom, ResultMeta, resultMeta, staleReason } from '../../components'
 import { Summary, SummaryPanel, troubleshootPrompt } from '../../screens/Post'
-import { Attention, AttentionItem, Disclose, Hint, Pill, StepHead } from '../parts'
+import { Attention, AttentionItem, Disclose, Hint, Pill, StepHead, whyOff } from '../parts'
 import { explainGroup, groupErrors, plural } from './checkModel'
 import { shouldAutoDryRun } from './gateModel'
 import type { Migration } from './migration'
@@ -170,13 +170,13 @@ export default function Review(props: { m: Migration; active: boolean; onBack: (
   const clean = !!gate?.dryRun && !stale
 
   const runBtn = (primary: boolean, label = 'Run the dry run again') => (
-    <button type="button" className={'n-btn' + (primary ? ' primary' : '')} onClick={dryRun} disabled={busy || !folder} title="Plans every request of the folder with these options. No cloud call: nothing reaches OPERA Cloud.">
+    <button type="button" className={'n-btn' + (primary ? ' primary' : '')} onClick={dryRun} disabled={busy || !folder} title={whyOff([[busy, 'The dry run is running'], [!folder, 'Choose the export folder in Step 2 first']]) || 'Plans every request of the folder with these options. Nothing reaches OPERA Cloud.'}>
       {label}
     </button>
   )
   const checkBtn = (
     <button type="button" className="n-btn primary" onClick={props.onCheck} title="Step 2: check the files with the mapping and the OPERA Cloud lists">
-      Go to Check
+      Go to Check files
     </button>
   )
 
@@ -292,15 +292,10 @@ export default function Review(props: { m: Migration; active: boolean; onBack: (
               <span>{outcome.line}</span>
             </div>
             {saved && <div className="n-dim">From the dry run made earlier ({sum?.run}); the folder has not changed since.</div>}
-            {gate?.forced && <div className="n-dim">Post all files is on: Failed and Ignore files are still in the folder. Records with errors are not sent.</div>}
-            {!clean && !stale && outcome.errors > 0 && !gate?.forced && <div className="n-dim">The Post gate stays closed while the dry run has errors: fix what Needs attention lists, then Check again.</div>}
+            {gate?.forced && <div className="n-dim">Failed and Ignore files are kept in the folder (Check, Options). Records with errors are not sent.</div>}
+            {!clean && !stale && outcome.errors > 0 && !gate?.forced && <div className="n-dim">Post stays locked while the dry run has errors: fix what Needs attention lists, then Check again.</div>}
             {stale && <div className="n-msg err">{stale}</div>}
             <div className="n-row">
-              {clean && (
-                <button type="button" className="n-btn primary" onClick={props.onNext} title="Step 5: post to OPERA Cloud">
-                  Next: Post
-                </button>
-              )}
               {runBtn(!clean)}
             </div>
           </>
@@ -355,7 +350,7 @@ export default function Review(props: { m: Migration; active: boolean; onBack: (
             <>
               <h3 style={{ margin: 0 }}>
                 Already in OPERA Cloud or left out ({skipped.length}): {split.updates.length} to update, {split.retries.length} with failed steps sent again, {split.notSent.length} not sent
-                <Hint text="Records of the folder this dry run does not create, and why: already in OPERA Cloud (with its OPERA Cloud ID and the day it was posted), where a changed export is sent as an update and failed or unfinished steps are sent again; or not sent at all: already in OPERA Cloud with nothing new, set aside to UPDATE, cancelled before the business date, or a stay that is over." />
+                <Hint text="Records this dry run does not create, and why: already in OPERA Cloud (a changed one is sent as an update), set aside to UPDATE, cancelled before the business date, or a stay that is over." />
               </h3>
               <div className="n-tablebox" style={{ maxHeight: 360 }}>
                 <table className="n-table">

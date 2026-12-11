@@ -18,7 +18,7 @@ export const hotelTabs: { id: HotelTab; label: string }[] = [
   { id: 'tracking', label: 'Reservation tracking' },
   { id: 'availability', label: 'Availability balance' },
   { id: 'post', label: 'Post migration' },
-  { id: 'settings', label: 'Setting' },
+  { id: 'settings', label: 'Settings' },
 ]
 
 // HotelBar shows the hotel being worked on (its folder, <HotelID>-UAT or -PRD), its tabs and
@@ -127,9 +127,15 @@ export function StoreNotice(props: { active: boolean; recheck?: unknown }) {
   if (!s?.store) return null
   return (
     <div className="n-msg err" role="alert">
-      {s.reason} Posts are closed until this is put right in Post migration, Step 5{s.backup ? ' (newest backup: ' + s.backup + ')' : ''}.
+      {s.reason} Posts are closed until this is put right in Migration › Step 5 Post{s.backup ? ' (newest backup: ' + s.backup + ')' : ''}.
     </div>
   )
+}
+
+// whyOff is the hover text of a button that may be disabled: the first reason that holds, so a
+// greyed button always says why (UI review 2026-12-11); '' when none holds.
+export function whyOff(reasons: [unknown, string][]): string {
+  return reasons.find(([on]) => !!on)?.[1] ?? ''
 }
 
 export function Hint(props: { text: string }) {

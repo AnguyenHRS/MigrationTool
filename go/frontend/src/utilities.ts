@@ -107,7 +107,7 @@ export const utilityList: UtilityInfo[] = [
     title: 'Guest ledger',
     short: 'Balances of in-house guests per folio window.',
     intro:
-      'Balances of in-house guests per folio window, from the V5 guest-ledger export (CONFIRMATION_NO, FOLIO_VIEW, GUEST_BALANCE, CURRENCY, ROOM, and RESV_NAME_ID when the report has it). A positive balance is posted as a charge with the Migration postings transaction code, a negative one as a payment with the Migration postings payment method, under its cashier. The reservation is found by CONFIRMATION_NO, the PMSID (by room only when Match by on Reservation tracking is RESV_NAME_ID and the line has none); it must be in house. Each posting carries MIG-GL <confirmation>/<window> and is read back.',
+      'From the V5 guest-ledger export (CONFIRMATION_NO, FOLIO_VIEW, GUEST_BALANCE, CURRENCY, ROOM). A positive balance is posted as a charge, a negative one as a payment, with the Migration postings codes. The reservation must be in house. Each posting is read back.',
     columns: { cloud: 'OPERA Cloud reservation', target: 'Posting' },
   },
   {
@@ -115,7 +115,7 @@ export const utilityList: UtilityInfo[] = [
     title: 'Deposit ledger',
     short: 'Deposits already paid on future reservations.',
     intro:
-      'Deposits already paid on future reservations, from the V5 deposit-ledger export (RESV_NAME_ID, ARRIVAL, CURRENCY, TOTAL_PAID_AMT, PAYMENT_METHOD through PaymentTypesMapping). Each reservation is found by its CONFIRMATION_NO, the PMSID (job store, else OPERA Cloud); one not migrated yet waits. A deposit OPERA Cloud already holds is not posted again; a partial one is an error to check by hand. One deposit payment per reservation, read back.',
+      'From the V5 deposit-ledger export (RESV_NAME_ID, ARRIVAL, CURRENCY, TOTAL_PAID_AMT, PAYMENT_METHOD). A reservation not migrated yet waits; a deposit OPERA Cloud already holds is not posted again. Each deposit is read back.',
     columns: { cloud: 'OPERA Cloud reservation', target: 'Deposit' },
   },
   {
@@ -123,7 +123,7 @@ export const utilityList: UtilityInfo[] = [
     title: 'AR ledger',
     short: 'Open AR invoices as old balances on their AR accounts.',
     intro:
-      "Open AR invoices from the V5 AR-ledger export (ACCOUNT_NO, INVOICE_NO, TRX_DATE, FOLIO_NO, CURRENCY, OPEN). Each invoice is posted as an old balance of its open amount on the AR account with that number, under the Migration postings cashier; the account's profile and name come from OPERA Cloud. An account not in OPERA Cloud yet waits; an open balance of 0 is skipped. Each old balance carries MIG-AR <invoice> and is read back.",
+      'From the V5 AR-ledger export (ACCOUNT_NO, INVOICE_NO, TRX_DATE, FOLIO_NO, CURRENCY, OPEN). Each open invoice is posted as an old balance on its AR account; an account not in OPERA Cloud yet waits. Each one is read back.',
     columns: { cloud: 'OPERA Cloud AR account', target: 'Old balance' },
   },
   {
@@ -131,7 +131,7 @@ export const utilityList: UtilityInfo[] = [
     title: 'Out of order / out of service',
     short: 'Room repairs as out of order or out of service ranges.',
     intro:
-      'Room repairs from the V5 OOO/OOS export (ROOM_STATUS OO or OS, REASON_CODE through OutOfOrderReasonsMapping, RETURN_STATUS CL, DI, IP, PU). A range completed in V5 or ended before the business date is left out; one starting earlier starts on the business date. Rooms with the same reason, dates, return status and remarks go in one call; each range is read back.',
+      'From the V5 OOO/OOS export (ROOM_STATUS OO or OS, REASON_CODE, RETURN_STATUS). A range already over is left out; one that started earlier starts on the business date. Each range is read back.',
     columns: { cloud: 'OPERA Cloud room', target: 'Range' },
   },
   {
@@ -139,7 +139,7 @@ export const utilityList: UtilityInfo[] = [
     title: 'Room status',
     short: 'Housekeeping status per room.',
     intro:
-      'Housekeeping status per room from the V5 room-status export (RESORT, ROOM, ROOM_STATUS: CL, DI, IP, PU). Rooms go through RoomsMapping; a room already in its status, or out of order or out of service in OPERA Cloud, is left alone. One call per status, each room read back.',
+      'From the V5 room-status export (RESORT, ROOM, ROOM_STATUS: CL, DI, IP, PU). A room already in its status, or out of order or out of service, is left alone. Each room is read back.',
     columns: { cloud: 'OPERA Cloud room', target: 'Status' },
   },
 ]

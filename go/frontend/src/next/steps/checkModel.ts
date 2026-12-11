@@ -23,7 +23,7 @@ export function plural(n: number, one: string, many = one + 's'): string {
 
 // outcomeLine is the one line that says how the online check sorted the files.
 export function outcomeLine(s: Sorting): string {
-  if (s.unsorted) return 'The files are not sorted: a problem names no file, so the Post gate stays closed.'
+  if (s.unsorted) return 'The files are not sorted: a problem names no file, so Post stays locked.'
   const n = (o: string) => s.top.filter((f) => f.outcome === o).length
   const parts = [`${n('Ready')} Ready`]
   if (n('Failed')) parts.push(`${n('Failed')} Failed`)

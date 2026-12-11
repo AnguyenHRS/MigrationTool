@@ -43,7 +43,6 @@ export function AIXMLChanges():Promise<Array<tools.XMLChange>>;
 
 export function AcceptSyncFolder():Promise<void>;
 
-export function AddExportCodes(arg1:string,arg2:boolean,arg3:boolean):Promise<Array<ui.NewCodes>>;
 
 export function AddHotel(arg1:ui.AddHotelRequest):Promise<ui.HotelCard>;
 
@@ -95,7 +94,6 @@ export function FileTimes(arg1:Array<string>):Promise<Array<string>>;
 
 export function FolderFiles(arg1:string,arg2:boolean):Promise<number>;
 
-export function ForgetExportCodes():Promise<void>;
 
 export function GeneralSettings():Promise<Array<ui.SettingRow>>;
 

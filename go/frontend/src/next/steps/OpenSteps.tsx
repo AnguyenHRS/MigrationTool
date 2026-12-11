@@ -52,7 +52,7 @@ export function OpenStepsButton(props: { result?: ui.OpenStepsResult; open: bool
       aria-expanded={props.open}
       disabled={props.disabled}
       onClick={props.onToggle}
-      title="The steps not done in the job store (waiting, failed, unfinished, not started) and what clears each one; nothing is posted from the list"
+      title="The steps not done yet (waiting, failed, unfinished) and what clears each one; nothing is posted from the list"
     >
       Open steps ({n(count)})
     </button>
@@ -106,14 +106,14 @@ export default function OpenSteps(props: { result?: ui.OpenStepsResult; error?: 
     <section className="n-card" aria-labelledby="open-steps">
       <h2 id="open-steps">
         Open steps
-        <Hint text="Every step of the job store that is not done. A post takes the waiting and not started steps again by itself once what they wait for is done; a failed step needs its cause fixed first. Nothing is posted from this list." />
+        <Hint text="Every step not done yet. The next post retries waiting steps by itself; a failed step needs its cause fixed first. Nothing is posted from this list." />
       </h2>
       {/* Manual resolved (phase 23d): records made by hand in OPERA Cloud. */}
       {props.action && <div className="n-row">{props.action}</div>}
       {props.error ? (
         <div className="n-msg err">{props.error}</div>
       ) : all.length === 0 ? (
-        <p>{props.result && !props.result.store ? 'No job store yet: nothing has been posted.' : 'No open steps: every step in the job store is done.'}</p>
+        <p>{props.result && !props.result.store ? 'Nothing has been posted yet.' : 'No open steps: every step is done.'}</p>
       ) : (
         <>
           <div className="n-row n-form" role="group" aria-label="Filter" style={{ maxWidth: 'none', alignItems: 'flex-end' }}>
@@ -192,7 +192,7 @@ export default function OpenSteps(props: { result?: ui.OpenStepsResult; error?: 
             Save as Excel
           </button>
         )}
-        <button type="button" className="n-btn" onClick={props.onRefresh} title="Read the job store again (no cloud call)">
+        <button type="button" className="n-btn" onClick={props.onRefresh} title="Read the list again (no cloud call)">
           Read again
         </button>
         <button type="button" className="n-btn" onClick={props.onClose}>

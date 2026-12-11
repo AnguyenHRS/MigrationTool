@@ -21,7 +21,7 @@ const fileKey = (field: string) => 'missing:' + field
 // What each status means on this screen, for the outcome line and the filter.
 const statusText: Record<Row['status'], string> = {
   Ready: 'to send',
-  Changed: 'sent (accepted by OHIP)',
+  Changed: 'sent (accepted by OPERA Cloud)',
   Done: 'sent before or already in OPERA Cloud',
   Waiting: 'not migrated yet',
   Differs: 'OPERA Cloud holds another value',
@@ -195,7 +195,7 @@ export default function MissingDataScreen(props: { hotelId: string; active: bool
       </div>
       <h1>
         {missingTitle}
-        <Hint text={missingShort + ' The CSV holds the V5 ID; the OPERA Cloud record is the one the migration posted it to (job store). Codes are V5 codes, mapped as in the migration. A line this tool sent before is never sent again. A field sent with PUT (notes, comments, alerts, UDFs, external references, addresses, phones, AR type) is not read from OPERA Cloud: its value replaces what is there, and an item added there by hand may be added twice. A field sent with POST (fixed charges, links, preferences, relationships, negotiated rates, AR notes) is read once just before sending: what is already there is not sent, and another version of it is never added beside it. The answer of OHIP is the result of each line; a failed line does not stop the post. AR fields name the account by its AR number.'} />
+        <Hint text={missingShort + ' The CSV holds V5 IDs and V5 codes, mapped as in the migration. A line sent before is never sent again. Notes, comments, alerts, UDFs, references, addresses, phones and AR type replace what OPERA Cloud has; other fields are added only when not there yet.'} />
       </h1>
 
       <section className="n-card n-form" style={{ maxWidth: 'none' }}>
@@ -274,7 +274,7 @@ export default function MissingDataScreen(props: { hotelId: string; active: bool
         {sit === 'busy' && (
           <div className="n-row">
             <Pill tone="idle">{busy}…</Pill>
-            <span className="n-dim">{busy === 'Posting' ? "Each line is sent once; OHIP's answer is its result" : 'Read-only: nothing is sent'}</span>
+            <span className="n-dim">{busy === 'Posting' ? "Each line is sent once; OPERA Cloud's answer is its result" : 'Read-only: nothing is sent'}</span>
             <button type="button" className="n-btn" onClick={() => App.Cancel()} title="Stops after the request being sent; nothing is sent twice">
               Stop
             </button>
@@ -325,7 +325,7 @@ export default function MissingDataScreen(props: { hotelId: string; active: bool
             className="n-btn primary"
             onClick={post}
             disabled={!canPost || !codeOK || (!all && n < 1)}
-            title={!rows ? 'Check first' : !canPost ? 'Nothing to send' : !all && n < 1 ? 'Type how many lines to send, or leave it empty for all' : codeOK ? 'Sends ' + (all ? toSend : Math.min(n, toSend)) + ' of ' + toSend + " lines; OHIP's answer is each line's result and a failed line does not stop the post" : 'Type the hotel code first'}
+            title={!rows ? 'Check first' : !canPost ? 'Nothing to send' : !all && n < 1 ? 'Type how many lines to send, or leave it empty for all' : codeOK ? 'Sends ' + (all ? toSend : Math.min(n, toSend)) + ' of ' + toSend + " lines; a failed line does not stop the post" : 'Type the hotel code first'}
           >
             Post
           </button>

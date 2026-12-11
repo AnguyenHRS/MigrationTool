@@ -104,7 +104,7 @@ func checkStampType(ctx context.Context, storePath string, s config.Settings, ou
 	for i := range out {
 		if out[i].Key == "v5IdKeywordType" {
 			out[i].Status, out[i].Message = postcheck.StatusDiffers, why
-			out[i].Fix = "Set the Keyword Type back, or remove the V5 ID keywords first (Post migration utilities, Remove keywords)."
+			out[i].Fix = "Set the Keyword Type back, or remove the V5 ID keywords first (Post migration, Update OPERA Cloud, Remove V5 ID keywords)."
 		}
 	}
 	return nil

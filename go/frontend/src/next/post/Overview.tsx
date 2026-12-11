@@ -19,22 +19,20 @@ function state(c: ui.UtilityCard): { tone: Tone; text: string } {
   return { tone: 'idle', text: 'Check needed' }
 }
 
-// next is the card's one button; every one opens the utility, where the action is.
+// next is the card's one button; every one only opens the utility, where the action is, so it
+// never says Post or Check (UI review 2026-12-11: a "Post" button that opens a screen misleads).
+// The pill says where the utility stands.
 function next(c: ui.UtilityCard | undefined): string {
-  if (!c) return 'Open'
-  if (!c.file) return 'Choose the CSV'
-  const s = c.last?.mode === 'post' ? c.last.summary : undefined
+  if (c && !c.file) return 'Choose the CSV'
+  const s = c?.last?.mode === 'post' ? c.last.summary : undefined
   if (s && (s.failed ?? 0) > 0) return 'See the errors'
-  if (c.waiting > 0) return 'Check the waiting lines'
-  if (s) return 'Open'
-  if (c.postOpen) return 'Post'
-  return 'Check'
+  return 'Open'
 }
 
 export default function Overview(props: { cards?: ui.UtilityCard[]; onOpen: (kind: string) => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <h1>Post migration<Hint text="Ledgers, out of order rooms and room status from the V5 CSV exports. Each utility checks its file by itself, then posts after the hotel code is typed and reads back every line." /></h1>
+      <h1>Post migration<Hint text="Ledgers, out of order rooms and room status from the V5 CSV exports, and updates to OPERA Cloud. Each utility checks its file first; posting needs the hotel code." /></h1>
       <div className="n-cards">
         {utilityList.map((u) => {
           const c = props.cards?.find((x) => x.kind === u.kind)
@@ -45,7 +43,11 @@ export default function Overview(props: { cards?: ui.UtilityCard[]; onOpen: (kin
                 {u.title}
                 <Hint text={u.short} />
               </h2>
-              <Pill tone={st.tone}>{st.text}</Pill>
+              {/* The count is the last check's or post's (saved); it changes when the utility checks
+                  the file again (UI review 2026-12-11: "1 waiting" here, 4 after the screen's check). */}
+              <span title="From the last check or post of this file; opening the utility checks it again">
+                <Pill tone={st.tone}>{st.text}</Pill>
+              </span>
               <button type="button" className="n-btn primary" onClick={() => props.onOpen(u.kind)} title={(c?.file ? c.file + ' · ' : '') + 'Open ' + u.title}>
                 {next(c)}
               </button>

@@ -13,7 +13,7 @@ import { FolderPicker, IssueTable, Log, ResultFrom, ResultMeta, resultMeta, stal
 import { FilesPanel, Outcome, sortFiles } from '../../screens/Validate'
 import MoveSorted from '../../screens/MoveSorted'
 import MovePending from '../../screens/MovePending'
-import { Attention, AttentionItem, Disclose, Pill, StepHead, Tone, useStored } from '../parts'
+import { Attention, AttentionItem, Disclose, Pill, StepHead, Tone, useStored, whyOff } from '../parts'
 import type { Migration } from './migration'
 import { bucketField } from './ChildBuckets'
 import { checkPercent, explainGroup, groupErrors, outcomeLine, plural, unreadableFiles } from './checkModel'
@@ -235,13 +235,13 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
       tone = 'bad'
     } else {
       const files = meta && meta.files >= 0 ? plural(meta.files, 'file') + ' read: ' : ''
-      line = `${files}${plural(errors.length, 'error')}, ${sev.pending} pending, ${plural(sev.warnings, 'warning')}. Not checked against OPERA Cloud (Check without OPERA Cloud is on), so the Post gate stays closed.`
+      line = `${files}${plural(errors.length, 'error')}, ${sev.pending} pending, ${plural(sev.warnings, 'warning')}. Not checked against OPERA Cloud (Check without OPERA Cloud is on), so Post stays locked.`
       tone = errors.length ? 'bad' : 'warn'
     }
   }
 
   const checkBtn = (primary: boolean, label = 'Check again') => (
-    <button type="button" className={'n-btn' + (primary ? ' primary' : '')} onClick={() => run()} disabled={busy || !folder} title="Reads the files, then checks them with the mapping and the OPERA Cloud lists. Read-only.">
+    <button type="button" className={'n-btn' + (primary ? ' primary' : '')} onClick={() => run()} disabled={busy || !folder} title={whyOff([[busy, 'The check is running'], [!folder, 'Choose the export folder first']]) || 'Reads the files, then checks them with the mapping and the OPERA Cloud codes. Read-only.'}>
       {label}
     </button>
   )
@@ -307,7 +307,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
       items.push({
         key: 'unsorted',
         fix: 'Fix the problem that names no file (room availability or the OPERA Cloud lists) in OPERA Cloud or the mapping, then Check again.',
-        detail: 'Until then the files cannot be sorted and the Post gate stays closed.',
+        detail: 'Until then the files cannot be sorted and Post stays locked.',
       })
     }
     if (sorting && !sorting.unsorted && out > 0 && !ranForce && !stale) {
@@ -322,7 +322,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
             </button>
           </div>
         ),
-        detail: 'Or keep them with Post all files (Options): the post still refuses every record with an error.',
+        detail: 'Or keep them in the folder (Options): the post still refuses every record with an error.',
       })
     }
   }
@@ -331,7 +331,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
     <>
       <StepHead
         title="Check the V5 files"
-        hint="The check runs by itself: it reads the V5 export, then checks it with the mapping and the OPERA Cloud lists (loaded once and saved; Load OC Codes under Options loads them again). Nothing is sent."
+        hint="The check runs by itself: it reads the V5 export, then checks it with the mapping and the OPERA Cloud codes. It sorts each file (Ready, Failed, Ignore, Update). Nothing is sent."
         back={{ label: 'Back: Connect', title: 'Step 1: test the link to OPERA Cloud', onClick: props.onBack, step: 0 }}
         next={{ label: 'Next: Map codes', title: 'Step 3: map the codes the check reported', onClick: props.onNext, step: 2 }}
       />
@@ -361,7 +361,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
         {situation === 'held' && (
           <div className="n-row">
             <Pill tone={gate?.forced ? 'warn' : 'ok'}>Checked earlier</Pill>
-            <span>{gate?.forced ? 'The folder was checked with Post all files; the Post gate is open.' : 'The folder was checked clean and has not changed; the Post gate is open.'}</span>
+            <span>{gate?.forced ? 'The folder was checked with Failed and Ignore files kept; Post is open.' : 'The folder was checked clean and has not changed; Post is open.'}</span>
             {checkBtn(false)}
           </div>
         )}
@@ -406,10 +406,10 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
             </div>
             {ranForce && out > 0 && (
               <div className="n-dim">
-                Post all files: {count('Failed')} Failed and {count('Ignore')} Ignore kept for the post; the post refuses every record with an error.
+                {count('Failed')} Failed and {count('Ignore')} Ignore files kept in the folder; the post refuses every record with an error.
               </div>
             )}
-            {onRes && force !== ranForce && <div className="n-msg err">Post all files changed: Check again to {force ? 'keep' : 'sort'} the Failed and Ignore files.</div>}
+            {onRes && force !== ranForce && <div className="n-msg err">Keep Failed and Ignore files changed: Check again to {force ? 'keep' : 'sort'} them.</div>}
             {stale && <div className="n-msg err">{stale}</div>}
             <div className="n-row">
               {checkBtn(!clean)}
@@ -426,7 +426,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
       {res && (
         <Disclose label="Details (every file, every problem, the log)" title="Each file with its outcome and reason, each problem with ✦ Explain, and what the check did">
           <ResultFrom label="Checked" meta={meta} stale="" />
-          {sorting && <FilesPanel sorting={sorting} show={show} setShow={setShow} subfolders={false} forced={ranForce} stale={!!stale} gateOpen={!!meta?.clean} onMove={() => setMoving(true)} noActions />}
+          {sorting && <FilesPanel sorting={sorting} show={show} setShow={setShow} />}
           {issues.length > 0 ? <IssueTable issues={issues} /> : <div className="msg ok">No problems.</div>}
           {offRes && offRes.log.length > 0 && (
             <>
@@ -443,21 +443,21 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
         </Disclose>
       )}
 
-      <Disclose label="Options (Post all files, Update changed records, without OPERA Cloud)" title="Choices that are rarely changed; a change counts from the next check">
+      <Disclose label="Options (keep files, OPERA Cloud codes, check without OPERA Cloud)" title="Choices that are rarely changed; a change counts from the next check">
         <div className="row">
           <label className="check" title="Failed and Ignore files stay in the folder for the post. Records with errors are still not sent.">
             <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />
-            Post all files
+            Keep Failed and Ignore files in the folder
           </label>
         </div>
         <div className="row">
           <span className="n-dim">OPERA Cloud codes: {listsText}</span>{' '}
-          <button type="button" className="n-btn" onClick={reloadLists} disabled={busy || !folder} title="Downloads the OPERA Cloud lists again (read-only), then checks again. Closes the Post gate until the dry run is made again.">
+          <button type="button" className="n-btn" onClick={reloadLists} disabled={busy || !folder} title={whyOff([[busy, 'The check is running'], [!folder, 'Choose the export folder first']]) || 'Loads the OPERA Cloud codes again (read-only), then checks again. The dry run must run again after it.'}>
             Load OC Codes
           </button>
         </div>
         <div className="row">
-          <label className="check" title="Reads the files alone, no call to OPERA Cloud (kept on this computer). The files are not sorted and the Post gate stays closed.">
+          <label className="check" title="Reads the files alone, without OPERA Cloud. The files are not sorted and Post stays locked.">
             <input type="checkbox" checked={offlineOnly} onChange={(e) => setOfflineOnly(e.target.checked)} />
             Check without OPERA Cloud
           </label>
@@ -511,7 +511,7 @@ function PendingLine(props: { folder: string; active: boolean; round: number }) 
       <div className="n-row">
         {files.length > 0 && (
           <>
-            <span title="A record failed validation, waits for a profile, block or block link, or its answer is still checked. In Pending they are not read again; move them back to post them.">
+            <span title="A record that failed the check or waits for a profile, block or block link. Files in Pending are not read again; move them back to post them.">
               {plural(files.length, 'file')} not finished by the last post.
             </span>
             <button type="button" className="n-btn" onClick={() => setMoving(true)} title="Moves them into the Pending subfolder of the export folder">
@@ -526,7 +526,7 @@ function PendingLine(props: { folder: string; active: boolean; round: number }) 
           <MovePending
             folder={props.folder}
             files={files}
-            why="These files were not posted completely: a record failed validation, waits for a profile, block or block link, or its answer is still checked. In Pending they are not read again; move them back to post them."
+            why="These files were not posted completely: a record failed the check or waits for a profile, block or block link. Files in Pending are not read again; move them back to post them."
             onClose={() => setMoving(false)}
             onDone={(n) => {
               setMoving(false)

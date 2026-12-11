@@ -265,7 +265,7 @@ export default function ReservationActionTab(props: { text: ResActionText; hotel
 
         {!busy && file.trim() && (
           <div className="n-row">
-            <button type="button" className={'n-btn' + (sit === 'failed' || sit === 'unchecked' ? ' primary' : '')} onClick={check} title="Reads the file, the job store and OPERA Cloud and lists what each line would do. Sends nothing.">
+            <button type="button" className={'n-btn' + (sit === 'failed' || sit === 'unchecked' ? ' primary' : '')} onClick={check} title="Reads the file and OPERA Cloud and lists what each line would do. Sends nothing.">
               Check again
             </button>
           </div>

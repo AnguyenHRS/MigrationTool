@@ -3,18 +3,17 @@
 // (a token and the business date, read-only) runs by itself when the step opens, once per
 // hotel; a failure shows its reason and waits for Test again or a credentials save. The log is
 // under Details; once connected the posting settings are checked against OPERA Cloud's lists
-// (phase 23f; read-only, blocks nothing). More options holds the posting settings (with the card-number switch behind
-// the day code) and the old tool's database. The keys open from Edit on this card (phase 23g:
+// (phase 23f; read-only, blocks nothing). Migration postings holds the posting settings; the
+// card-number switch and the old tool's database are on the Settings tab (user, 2026-12-11). The keys open from Edit on this card (phase 23g:
 // no tab), always there and the first button when the keys are at fault.
 // The licence block (phase 30c) sits next to the Connect card, Connect first; without a valid
 // licence the Connect card is only the hotel line with Edit (the credentials name the hotel the
 // licence must match) and nothing else shows below.
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { failure, output } from '../../api'
 import type { ui } from '../../wailsjs/go/models'
 import { Log } from '../../components'
 import { Postings, postingFields } from '../../screens/Postings'
-import OldToolDb from '../../screens/OldToolDb'
 import { Attention, Disclose, Pill, StepHead } from '../parts'
 import ChildBuckets, { bucketField } from './ChildBuckets'
 import LicenceCard from './Licence'
@@ -41,6 +40,8 @@ export default function Connect(props: {
   onNext: () => void
 }) {
   const { m, hotel } = props
+  // Migration postings opens from a Needs attention item too (UI review 2026-12-11), so the fix is one click away.
+  const [moreOpen, setMoreOpen] = useState(false)
   const env = hotel.env
   // Reasons found without a call: the test is not run until the credentials are fixed.
   const licensed = !!props.licence?.open
@@ -67,13 +68,13 @@ export default function Connect(props: {
       className={'n-btn' + (primary ? ' primary' : '')}
       onClick={props.onCredentials}
       disabled={!!m.running}
-      title={m.running ? `Wait for ${m.running} to finish, or stop it` : 'The OHIP credentials of this hotel: its OPERA Cloud address and keys (.env); secrets are never shown. The test runs again after a save.'}
+      title={m.running ? `Wait for ${m.running} to finish, or stop it` : 'This hotel\'s OPERA Cloud address and keys; secrets are never shown. The test runs again after a save.'}
     >
       Edit
     </button>
   )
   const testBtn = (primary: boolean) => (
-    <button type="button" className={'n-btn' + (primary ? ' primary' : '')} onClick={() => m.runTest(hotel.key)} disabled={m.testing} title="Gets a token and reads the hotel's business date. Read-only.">
+    <button type="button" className={'n-btn' + (primary ? ' primary' : '')} onClick={() => m.runTest(hotel.key)} disabled={m.testing} title={m.testing ? 'The test is running' : "Gets a token and reads the hotel's business date. Read-only."}>
       Test again
     </button>
   )
@@ -167,8 +168,15 @@ export default function Connect(props: {
               items={[
                 ...notInCloud.map((f) => ({
                   key: f.key,
-                  fix: f.fix ?? `Edit Migration postings: ${f.label}.`,
-                  detail: `${f.label}: ${f.message} (under More options).`,
+                  fix: (
+                    <div className="n-row">
+                      <span>{f.fix ?? `Edit Migration postings: ${f.label}.`}</span>
+                      <button type="button" className="n-btn" onClick={() => setMoreOpen(true)} title="Open the Migration postings below">
+                        Open Migration postings
+                      </button>
+                    </div>
+                  ),
+                  detail: `${f.label}: ${f.message}.`,
                 })),
                 ...(buckets?.status === 'differs' ? [{ key: buckets.key, fix: 'The child buckets read from OPERA Cloud could not be saved: see Child ages below.', detail: `Child buckets: ${buckets.message}.` }] : []),
               ]}
@@ -186,9 +194,8 @@ export default function Connect(props: {
             <ChildBuckets check={situation === 'connected' ? m.postings : undefined} checking={m.checkingPostings} />
           </Disclose>
 
-          <Disclose label="More options (posting settings, card numbers, old tool database)" title="Cashier, payment methods, transaction code, day-use rate, default language, card numbers and the old tool's database">
+          <Disclose label="Migration postings (cashier, payment methods, codes, language, keyword type)" title="The OPERA Cloud codes the migration posts with" open={moreOpen} onToggle={setMoreOpen}>
             <Postings check={m.postings} checkErr={m.postingsErr} checking={m.checkingPostings} onSaved={() => void m.checkPostings(hotel.key)} />
-            <OldToolDb />
           </Disclose>
         </>
       )}

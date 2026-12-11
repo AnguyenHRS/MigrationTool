@@ -81,7 +81,7 @@ func (a *App) ResolveApply(kind, csvFile, dayCode, hotelCode string) (Result, er
 		return Result{}, errors.New("apply refused: type the hotel code " + h.HotelID + " to confirm")
 	}
 	if config.CheckDayCode(dayCode, today()) != nil {
-		return Result{}, errors.New("apply refused: " + errResolveCode.Error() + "; press Manual resolved again")
+		return Result{}, errors.New("apply refused: " + errResolveCode.Error() + "; press Resolved by hand again")
 	}
 	args, err := a.resolveArgs(kind, csvFile)
 	if err != nil {

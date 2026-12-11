@@ -359,7 +359,7 @@ export class ScreenBoundary extends Component<{ name: string; children: ReactNod
       <div className="panel">
         <h3>This screen hit an error</h3>
         <div className="msg err mono">{this.state.error.message}</div>
-        <p className="sub">The other screens still work. The details are in runs/oxi2ohip-ui.log. A post that was running has finished or stopped in the job store.</p>
+        <p className="sub">The other screens still work. A post that was running has finished or stopped. The details are in the app log (runs/oxi2ohip-ui.log).</p>
         <button className="b primary" onClick={() => this.setState({ error: undefined, key: this.state.key + 1 })}>
           Reload screen
         </button>

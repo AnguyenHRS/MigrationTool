@@ -73,7 +73,7 @@ export type UtilityFix = 'map' | 'postings' | 'duplicate' | 'export' | 'hand' | 
 
 export const fixText: Record<UtilityFix, string> = {
   map: 'Map the V5 code in Map codes (or create it in OPERA Cloud), then Check again.',
-  postings: 'Set the Migration postings in Connect, More options, then Check again.',
+  postings: 'Set the Migration postings on Step 1 Connect, then Check again.',
   duplicate: 'Remove the duplicate line from the V5 export, then Check again.',
   export: 'Correct the column in the V5 export, then Check again.',
   hand: 'Check it in OPERA Cloud by hand: the line is not sent.',

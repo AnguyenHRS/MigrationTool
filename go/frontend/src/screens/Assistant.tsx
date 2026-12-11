@@ -78,7 +78,7 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
   const accept = async (c: tools.XMLChange) => {
     try {
       const backup = await App.AIApplyXMLChange(c.id)
-      setMsg({ kind: 'ok', text: `Changed ${baseName(c.file)}: ${c.items?.length ? `${c.items.length} fields` : `${c.path} ${c.from} → ${c.to}`}. Backup: ${backup}. Run Validate again to check it.` })
+      setMsg({ kind: 'ok', text: `Changed ${baseName(c.file)}: ${c.items?.length ? `${c.items.length} fields` : `${c.path} ${c.from} → ${c.to}`}. Backup: ${backup}. Check the files again (Step 2).` })
     } catch (e) {
       setMsg({ kind: 'err', text: errorText(e) })
     }
@@ -298,7 +298,7 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
           </select>
           {provider === 'claude-api' ? (
             <>
-              <span>AI_API_KEY</span>
+              <span>Claude API key</span>
               <input
                 type="password"
                 value={key}

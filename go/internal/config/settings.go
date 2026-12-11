@@ -71,7 +71,7 @@ type Settings struct {
 	// ShareWithoutBlock (phase 38a test B6, settings.json only): with combineShares on, that
 	// joining leg is created without its block and linked once the share is joined.
 	ShareWithoutBlock bool `json:"shareWithoutBlock"`
-	// SharerOwnPMSID (phase 35e, Connection screen More options): a reservation whose PMSID
+	// SharerOwnPMSID (phase 35e, Step 1 Connect, Migration postings): a reservation whose PMSID
 	// reference is another reservation's (an OXI export copies the main leg's PMSID onto each
 	// embedded sharer) is sent with its own ID as PMSID. Off by default: such a reservation is a
 	// validation error, never posted with the other reservation's PMSID (decisions.md 2026-11-24).

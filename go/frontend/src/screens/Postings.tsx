@@ -30,13 +30,11 @@ const tone: Record<PostingField['status'], string> = { ok: 'var(--ok)', notInClo
 // phase 16c). The hotel's "deposit forward" method keeps migrated money traceable. The Check of
 // each utility tells whether OPERA Cloud has them, and lists the ones it has.
 // check is the last `settings check` (Step 1 runs it with the connection); onSaved runs it
-// again after a save. Without them the card works as before.
-export function Postings(props: { check?: Result; checkErr?: string; checking?: boolean; onSaved?: () => void } = {}) {
+// again after a save. The card-number switch is on the Settings tab (CardNumbers below).
+export function Postings(props: { check?: Result; checkErr?: string; checking?: boolean; onSaved: () => void }) {
   const [saved, setSaved] = useState<ui.PostingSettings>()
   const [draft, setDraft] = useState<{ cashier: string; method: string; code: string; dueOut: string; defaultPm: string; lang: string; stamp: string }>()
   const [msg, setMsg] = useState<{ kind: string; text: string }>()
-  // dayCode is the code box of the card-number switch; undefined = the box is closed.
-  const [dayCode, setDayCode] = useState<string>()
   useEffect(() => {
     App.PostingSettings()
       .then(setSaved)
@@ -53,7 +51,7 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
       setSaved(await App.SetPostingSettings({ cashierId: id, migrationPaymentMethod: draft.method, migrationTransactionCode: draft.code, dueOutRatePlanCode: draft.dueOut, defaultPaymentMethod: draft.defaultPm, defaultLanguage: draft.lang, v5IdKeywordType: draft.stamp } as ui.PostingSettings))
       setDraft(undefined)
       setMsg({ kind: 'ok', text: 'Saved in the settings file.' })
-      props.onSaved?.()
+      props.onSaved()
     } catch (e) {
       setMsg({ kind: 'err', text: errorText(e) })
     }
@@ -86,22 +84,12 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
     return bg ? { background: bg, color: tone[f.status] } : undefined
   }
   const checkStopped = props.checkErr || (props.check?.exitCode === 2 ? failure(props.check) : '')
-  // Card numbers: switching on asks for the day code; switching off needs none.
-  const cards = async (on: boolean) => {
-    try {
-      setSaved(await App.SetPostCardNumbers(on, on ? (dayCode ?? '') : ''))
-      setDayCode(undefined)
-      setMsg({ kind: 'ok', text: on ? 'Card numbers from the export will be posted.' : 'Card numbers are off.' })
-    } catch (e) {
-      setMsg({ kind: 'err', text: errorText(e) })
-    }
-  }
   // sharerOwnPMSID (phase 35e): saved at once, the other posting settings as they are saved.
   const sharerPMSID = async (on: boolean) => {
     if (!saved) return
     try {
       setSaved(await App.SetPostingSettings({ ...saved, sharerOwnPMSID: on } as ui.PostingSettings))
-      setMsg({ kind: 'ok', text: on ? 'Sharers are sent with their own PMSID.' : 'Sending sharers with their own PMSID is off.' })
+      setMsg({ kind: 'ok', text: on ? 'Sharers are sent with their own reservation ID.' : 'Sending sharers with their own reservation ID is off.' })
     } catch (e) {
       setMsg({ kind: 'err', text: errorText(e) })
     }
@@ -111,7 +99,7 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
       <div className="row" style={{ marginBottom: 12 }}>
         <h3 style={{ margin: 0 }}>
           Migration postings
-          <Info text="Every migration posting (deposit ledger, and later guest and AR ledgers) goes under this OPERA Cloud cashier and payment method, so migrated money can be traced. Each value is checked against OPERA Cloud's lists when Step 1 connects and after a save; a value OPERA Cloud does not have is named under the field and under Needs attention. The check blocks nothing." />
+          <Info text="Every migration posting (deposit, guest and AR ledgers) uses these OPERA Cloud codes, so migrated money can be traced. Each value is checked against OPERA Cloud when Step 1 connects; a missing one shows under the field." />
         </h3>
         <span className={'badge ' + (draft ? 'warn' : 'ok')}>{draft ? 'editing' : 'locked'}</span>
         <span className="grow" />
@@ -161,7 +149,7 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
         {checkLine('defaultPaymentMethod')}
         <label
           htmlFor="post-lang"
-          title="An OPERA Cloud language code (e.g. E). Goes on every profile whose language or address language is empty in V5, with a warning; OPERA Cloud refuses a profile without one. A language set in V5 is mapped as before and never replaced. Not set: such a profile is an error and is not posted."
+          title="An OPERA Cloud language code (e.g. E) for profiles whose language is empty in V5 (warning each). A V5 language is mapped as before."
         >
           Default language (profiles)
         </label>
@@ -169,7 +157,7 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
         {checkLine('defaultLanguage')}
         <label
           htmlFor="post-stamp"
-          title="Keyword type for the V5 profile ID: an OPERA Cloud keyword type (create it first, then Load OC Codes). Every profile gets its V5 profile ID as a keyword of this type, and the duplicate search looks for it first (then for an exact match among profiles without one), so a profile is found again even after it was changed in OPERA Cloud. For hotels of one chain, use the same keyword type at every hotel. Do not change it after profiles are posted."
+          title="The OPERA Cloud keyword type that holds the V5 profile ID on every profile, so a profile is found again even after it changed in OPERA Cloud. Create it first, then Load OC Codes. Use the same one at every hotel of a chain; do not change it after profiles are posted."
         >
           Keyword Type
         </label>
@@ -178,44 +166,78 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
       </div>
       <div className="row" style={{ marginTop: 14 }}>
         <h3 style={{ margin: 0 }}>
-          Card numbers from the export
-          <Info text="A card without a token is posted with its number from the export. On a UAT host the tool always sends the industry test number of the card type instead, never a guest's card; a production host gets the real number. A masked or last-4 value from the export is sent as is, also on UAT; such a card cannot be charged. The number goes only into the request to OPERA Cloud: never into files, logs or the job store. Turning it on asks for the code." />
-        </h3>
-        <span className={'badge ' + (saved?.postCardNumbers ? 'warn' : 'ok')}>{saved?.postCardNumbers ? 'on' : 'off'}</span>
-        <span className="grow" />
-        {saved?.postCardNumbers ? (
-          <button className="b" onClick={() => cards(false)}>
-            Turn off
-          </button>
-        ) : dayCode === undefined ? (
-          <button className="b" onClick={() => setDayCode('')} disabled={!saved}>
-            Turn on
-          </button>
-        ) : (
-          <>
-            <label className="field">
-              <span className="field-label">Code</span>
-              <input className="mono" type="password" inputMode="numeric" autoComplete="off" value={dayCode} title="The code that turns card numbers on" onChange={(e) => setDayCode(e.target.value)} style={{ width: 90 }} />
-            </label>
-            <button className="b primary" onClick={() => cards(true)}>
-              Confirm
-            </button>
-            <button className="b" onClick={() => setDayCode(undefined)}>
-              Cancel
-            </button>
-          </>
-        )}
-      </div>
-      <div className="row" style={{ marginTop: 14 }}>
-        <h3 style={{ margin: 0 }}>
-          Send sharers with their own PMSID
-          <Info text="An OXI export can copy the main leg's PMSID onto each sharer. OPERA Cloud finds a migrated reservation by its PMSID, so such a sharer cannot be posted with it. On: the sharer is sent with its own reservation ID as PMSID (one warning per run). Off: each such reservation is an error and is not posted." />
+          Send sharers with their own reservation ID
+          <Info text="An OXI export can give each sharer the main leg's reservation ID, which OPERA Cloud refuses. On: each sharer is sent with its own ID (one warning per run). Off: such a reservation is an error." />
         </h3>
         <span className={'badge ' + (saved?.sharerOwnPMSID ? 'warn' : 'ok')}>{saved?.sharerOwnPMSID ? 'on' : 'off'}</span>
         <span className="grow" />
         <button className="b" onClick={() => void sharerPMSID(!saved?.sharerOwnPMSID)} disabled={!saved || !!draft}>
           {saved?.sharerOwnPMSID ? 'Turn off' : 'Turn on'}
         </button>
+      </div>
+    </div>
+  )
+}
+
+// CardNumbers is the card-number switch of the Settings tab (user, 2026-12-11: moved from Step 1
+// Connect). Switching on asks for the day code; switching off needs none. Saved at once.
+export function CardNumbers() {
+  const [on, setOn] = useState<boolean>()
+  // dayCode is the code box; undefined = the box is closed.
+  const [dayCode, setDayCode] = useState<string>()
+  const [msg, setMsg] = useState<{ kind: string; text: string }>()
+  useEffect(() => {
+    App.PostingSettings()
+      .then((s) => setOn(!!s.postCardNumbers))
+      .catch((e) => setMsg({ kind: 'err', text: errorText(e) }))
+  }, [])
+  const cards = async (v: boolean) => {
+    try {
+      const s = await App.SetPostCardNumbers(v, v ? (dayCode ?? '') : '')
+      setOn(!!s.postCardNumbers)
+      setDayCode(undefined)
+      setMsg({ kind: 'ok', text: v ? 'Card numbers from the export will be posted.' : 'Card numbers are off.' })
+    } catch (e) {
+      setMsg({ kind: 'err', text: errorText(e) })
+    }
+  }
+  const help =
+    "A card without a token is posted with its number from the export. On a UAT host the industry test number of the card type is sent instead, never a guest's card. The number is never written to files or logs. Turning it on asks for the day code."
+  return (
+    <div className="n-setrow">
+      <div className="n-setlabel" title={help + ' (postCardNumbers)'}>
+        Card numbers from the export <Info text={help} />
+      </div>
+      <div className="n-setvalue">
+        {dayCode === undefined ? (
+          <span>{on === undefined ? '…' : on ? 'On' : 'Off'}</span>
+        ) : (
+          <label>
+            Day code{' '}
+            <input className="mono" type="password" inputMode="numeric" autoComplete="off" value={dayCode} title="The day code that turns card numbers on" onChange={(e) => setDayCode(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void cards(true)} style={{ width: 90 }} />
+          </label>
+        )}
+        {msg && <div className={'n-msg ' + msg.kind}>{msg.text}</div>}
+      </div>
+      <div className="n-row n-setbtns">
+        {on ? (
+          <button type="button" className="n-btn" onClick={() => void cards(false)}>
+            Turn off
+          </button>
+        ) : dayCode === undefined ? (
+          <button type="button" className="n-btn" onClick={() => setDayCode('')} disabled={on === undefined} title="Asks for the day code">
+            Turn on
+          </button>
+        ) : (
+          <>
+            <button type="button" className="n-btn primary" onClick={() => void cards(true)} disabled={!dayCode.trim()} title={dayCode.trim() ? 'Turn card numbers on' : 'Type the day code first'}>
+              Confirm
+            </button>
+            <button type="button" className="n-btn" onClick={() => setDayCode(undefined)}>
+              Cancel
+            </button>
+          </>
+        )}
       </div>
     </div>
   )

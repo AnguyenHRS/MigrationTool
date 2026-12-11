@@ -75,7 +75,7 @@ export default function OldToolDb() {
             const p = await pick('Export to the old tool: choose its data.db')
             if (p) setConfirmExport(p)
           }}
-          title="write oxi2ohip's records into the old tool's data.db (a backup is made first)"
+          title="write V5OC's records into the old tool's data.db (a backup is made first)"
         >
           Export to old tool…
         </button>
@@ -150,7 +150,7 @@ export default function OldToolDb() {
               <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
                 {rep.conflicts.slice(0, 50).map((c) => (
                   <li key={c.entity + c.srcId} className="mono">
-                    {c.entity} {c.srcId}: old tool {c.oldTool}, oxi2ohip {c.store}
+                    {c.entity} {c.srcId}: old tool {c.oldTool}, V5OC {c.store}
                   </li>
                 ))}
               </ul>

@@ -78,10 +78,6 @@ export function AcceptSyncFolder() {
   return window['go']['ui']['App']['AcceptSyncFolder']();
 }
 
-export function AddExportCodes(arg1, arg2, arg3) {
-  return window['go']['ui']['App']['AddExportCodes'](arg1, arg2, arg3);
-}
-
 export function AddHotel(arg1) {
   return window['go']['ui']['App']['AddHotel'](arg1);
 }
@@ -180,10 +176,6 @@ export function FileTimes(arg1) {
 
 export function FolderFiles(arg1, arg2) {
   return window['go']['ui']['App']['FolderFiles'](arg1, arg2);
-}
-
-export function ForgetExportCodes() {
-  return window['go']['ui']['App']['ForgetExportCodes']();
 }
 
 export function GeneralSettings() {

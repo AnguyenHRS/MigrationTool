@@ -333,7 +333,7 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
   // The banner's tone, as on Availability balance.
   const bannerTone: Tone = situation === 'failed' ? 'bad' : situation !== 'done' || !s ? 'idle' : s.needAttention ? 'bad' : s.notReadBack ? 'warn' : 'ok'
   const compareBtn = (label = 'Compare again') => (
-    <button type="button" className="n-btn" onClick={compare} title="Compare the extract with the job store and the saved read-back. No cloud call.">
+    <button type="button" className="n-btn" onClick={compare} title="Compare the extract with what was posted and the last read of OPERA Cloud. No cloud call.">
       {label}
     </button>
   )
@@ -346,7 +346,7 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
       <div>
         <h1>
           Future reservations
-          <Hint text="Every future reservation from the V5 extract, followed until it is in OPERA Cloud with the same dates, room type, block and status. The extract is the hotel's one extract: Availability balance and Verify read the same file. The monitor never posts: each reservation links to the migration step that fixes it." />
+          <Hint text="Every future reservation of the V5 extract, followed until OPERA Cloud has it with the same dates, room type, block and status. Each one links to the step that fixes it. Only reads OPERA Cloud." />
         </h1>
         {/* This comparison, under the title (user, 2026-11-12). */}
         <AboutLine
@@ -363,14 +363,14 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
           figures as cards and the extract. */}
       <section className={'av-card av-banner ' + bannerTone} aria-labelledby="tr-banner-h" aria-live="polite">
         <div className="av-banner-top">
-          <h2 id="tr-banner-h">Reservations Comparison</h2>
+          <h2 id="tr-banner-h">Reservations comparison</h2>
           {situation === 'done' && s && (
             <div className="av-refresh">
               <button
                 type="button"
                 className="n-btn av-refresh-btn"
                 onClick={refresh}
-                title="Read every reservation arriving in the extract's dates from OPERA Cloud (GETs only), save it, then compare. Nothing is sent."
+                title="Read every reservation arriving in the extract's dates from OPERA Cloud (read-only), save it, then compare. Nothing is sent."
               >
                 Refresh from OPERA Cloud
               </button>
@@ -382,7 +382,7 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
         {extract && situation === 'comparing' && (
           <div className="n-row">
             <Pill tone="idle">{busy}…</Pill>
-            <span className="n-dim mono">{lines[lines.length - 1] ?? (busy === 'Comparing' ? 'Reading the extract' : 'Reading OPERA Cloud (GETs only)')}</span>
+            <span className="n-dim mono">{lines[lines.length - 1] ?? (busy === 'Comparing' ? 'Reading the extract' : 'Reading OPERA Cloud (read-only)')}</span>
             <button type="button" className="n-btn" onClick={stop} title="Stops the comparison; nothing is sent">
               Stop
             </button>
@@ -439,11 +439,11 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
               disabled={!!busy}
               onChange={(e) => chooseKey(e.target.value)}
               aria-label="Extract column of the posted reservation IDs"
-              title="The extract column that holds the reservation ID the tool posted with (the PMSID in OPERA Cloud). The PMSID is the V5 confirmation number, so Auto uses CONFIRMATION_NO and warns when the posted reservations are found under RESV_NAME_ID instead. Saved for this hotel; Availability balance and the deposit and guest ledgers use it too."
+              title="The extract column that holds the V5 confirmation number the reservations were posted with. Auto uses CONFIRMATION_NO. Saved for this hotel; Availability balance and the ledgers use it too."
             >
-              <option value="">Auto (CONFIRMATION_NO)</option>
-              <option value="RESV_NAME_ID">RESV_NAME_ID</option>
-              <option value="CONFIRMATION_NO">CONFIRMATION_NO</option>
+              <option value="">Auto (confirmation number)</option>
+              <option value="RESV_NAME_ID">Reservation ID (RESV_NAME_ID)</option>
+              <option value="CONFIRMATION_NO">Confirmation number (CONFIRMATION_NO)</option>
             </select>
             {t?.key && situation === 'done' && <span className="n-dim">{keyLine(t.key)}</span>}
           </div>
@@ -458,7 +458,7 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
             <div style={{ flex: '1 1 360px', minWidth: 0 }}>
               <h2 id="tr-since">
                 V5 is still taking bookings
-                <Hint text="The monitor only reports them. They reach OPERA Cloud through a new OXI export from V5: put it in the migration folder, then Check and Post (changed reservations with Update changed records on, cancellations with Cancel reservations on). Both files are remembered for this hotel." />
+                <Hint text="Only reported here. They reach OPERA Cloud through a new OXI export from V5: put it in the export folder, then Check and Post." />
               </h2>
               <p style={{ marginTop: 4, color: 'var(--n-text-2)', fontSize: 14 }}>
                 {since ? (
@@ -513,7 +513,7 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
       {situation === 'done' && s && s.needAttention > 0 && (
         <section className="n-card" aria-labelledby="tr-need">
           <h2 id="tr-need">
-            Need attention
+            Needs attention
             <Hint text="Pick a reservation to compare V5 with OPERA Cloud field by field and see the next step." />
           </h2>
           <div className="n-row n-form" role="group" aria-label="Filter" style={{ maxWidth: 'none', alignItems: 'flex-end' }}>
@@ -630,7 +630,7 @@ function keyLine(k: NonNullable<TrackOut['key']>): string {
   const how = k.setting === 'auto' ? 'Auto' : 'set for this hotel'
   if (!k.posted) return k.column + ' (' + how + '; no posted reservations yet)'
   const found = k.column === 'CONFIRMATION_NO' ? k.byConfirmation : k.byResvNameId
-  return `${k.column} (${how}): ${found.toLocaleString()} of ${k.posted.toLocaleString()} posted reservations found; RESV_NAME_ID ${k.byResvNameId.toLocaleString()}, CONFIRMATION_NO ${k.byConfirmation.toLocaleString()}`
+  return `${k.column} (${how}): ${found.toLocaleString()} of ${k.posted.toLocaleString()} posted reservations found`
 }
 
 function attentionSentence(s: TrackOut['summary']): string {
@@ -675,7 +675,7 @@ function Metrics(props: { s: TrackOut['summary'] }) {
         {s.notReadBack ? pill('warn', n(s.notReadBack) + ' not read back yet') : pill('ok', 'All read back')}
       </div>
       <div className="av-metric" title="Not posted, different, share not joined, only in OPERA Cloud, or cancelled in V5 but still active in OPERA Cloud">
-        <span className="av-metric-k">Need attention</span>
+        <span className="av-metric-k">Needs attention</span>
         <span className="av-metric-v">{n(s.needAttention)}</span>
         {s.needAttention ? pill('bad', 'Should be 0') : pill('ok', 'None')}
       </div>
@@ -686,7 +686,7 @@ function Metrics(props: { s: TrackOut['summary'] }) {
 // ByHand marks a reservation made by hand in OPERA Cloud and told to the job store (phase 23d).
 function ByHand() {
   return (
-    <span className="n-pill idle" title="Made by hand in OPERA Cloud and told to the job store with Manual resolved (Step 5 Post)">
+    <span className="n-pill idle" title="Made by hand in OPERA Cloud and recorded with Resolved by hand (Step 5 Post)">
       by hand
     </span>
   )
@@ -704,7 +704,7 @@ function TemplateRow(props: { rows: Row[] }) {
       const path = await App.SaveFile('Save the CSV template', kind === 'block' ? 'resolve-blocks.csv' : 'resolve-reservations.csv')
       if (!path) return
       const lines = await App.ResolveTemplate(kind, path, values)
-      setMsg('Saved ' + base(path) + ' with ' + n(lines) + (lines === 1 ? ' line' : ' lines') + ' to fill: put the OPERA Cloud value beside each V5 value, then Manual resolved on Step 5 Post.')
+      setMsg('Saved ' + base(path) + ' with ' + n(lines) + (lines === 1 ? ' line' : ' lines') + ' to fill: put the OPERA Cloud value beside each V5 value, then use Resolved by hand on Step 5 Post.')
     } catch (e) {
       setMsg(errorText(e))
     }
@@ -713,12 +713,12 @@ function TemplateRow(props: { rows: Row[] }) {
     <div className="n-row" style={{ alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
       <span className="n-dim">
         Made by hand in OPERA Cloud?
-        <Hint text="When a reservation or block could not be posted and was made by hand in OPERA Cloud, save a template, fill in the OPERA Cloud confirmation number or block code, and use Manual resolved on Step 5 Post: the job store then knows it and its waiting steps go on." />
+        <Hint text="For a reservation or block made by hand in OPERA Cloud: save a template, fill in the OPERA Cloud number, then use Resolved by hand on Step 5 Post so its waiting steps go on." />
       </span>
       <button type="button" className="n-btn" onClick={() => save('reservation', notPosted)} disabled={notPosted.length === 0} title="The V5 confirmation numbers of the reservations not posted">
         CSV template: reservations ({n(notPosted.length)})
       </button>
-      <button type="button" className="n-btn" onClick={() => save('block', [])} title="The blocks of the job store that are not created in OPERA Cloud">
+      <button type="button" className="n-btn" onClick={() => save('block', [])} title="The blocks not created in OPERA Cloud yet">
         CSV template: blocks
       </button>
       {msg && <span className="n-dim">{msg}</span>}

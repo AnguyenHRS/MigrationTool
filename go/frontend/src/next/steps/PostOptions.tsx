@@ -23,14 +23,14 @@ type Key = 'checkIn' | 'combineShares' | 'cancellationSync' | 'arAccounts'
 const consequences: Partial<Record<Key, string>> = {
   checkIn: 'in-house guests are not assigned a room or checked in: they stay Reserved in OPERA Cloud',
   cancellationSync: 'reservations cancelled in V5 are not cancelled in OPERA Cloud and stay active',
-  arAccounts: 'AR accounts are not created: profiles with an AR number have no AR account in OPERA Cloud. To migrate only the AR accounts on the hotel list, create them afterwards in Update OPERA Cloud, tab Create AR accounts',
+  arAccounts: 'AR accounts are not created. To create only some, use Post migration › Update OPERA Cloud › Create AR accounts afterwards',
 }
 
 const rows: { key: Key; label: string; title: string; count: (o: Operations) => string }[] = [
   {
     key: 'checkIn',
     label: 'Room assignment + check-in',
-    title: 'The in-house guests are checked in, in their V5 room. Set in settings.json (checkIn).',
+    title: 'The in-house guests are checked in, in their V5 room. Set on the Settings tab.',
     count: (o) => `${o.checkIns.planned} to check in` + (o.checkIns.otherDate ? ` · ${o.checkIns.otherDate} arrive on another date and stay Reserved` : ''),
   },
   {
@@ -42,13 +42,13 @@ const rows: { key: Key; label: string; title: string; count: (o: Operations) => 
   {
     key: 'cancellationSync',
     label: 'Cancel reservations',
-    title: 'Reservations cancelled in V5 are cancelled in OPERA Cloud (created first when it lacks them); a reservation the tool cancelled that V5 has active again is reinstated, then updated. Set in settings.json (cancellationSync); a change needs a new dry run.',
+    title: 'Reservations cancelled in V5 are cancelled in OPERA Cloud; one V5 has active again is reinstated. Set on the Settings tab; a change needs a new dry run.',
     count: (o) => `${plural(o.cancels, 'reservation')} to cancel` + (o.reinstates ? ` · ${plural(o.reinstates, 'reservation')} to reinstate` : ''),
   },
   {
     key: 'arAccounts',
     label: 'Create AR accounts',
-    title: 'The AR account of each profile that has an AR number is created right after the profile. Set in settings.json (arAccounts).',
+    title: 'The AR account of each profile with an AR number is created right after the profile. Set on the Settings tab.',
     count: (o) => `${plural(o.arAccounts, 'AR account')} to create`,
   },
 ]
@@ -66,7 +66,7 @@ export function OptionsWarning(props: { options?: ui.PostOptionState; reset?: ()
   if (off.length === 0) return null
   return (
     <div className="n-msg err" role="alert">
-      <strong>Not the default: {off.map((x) => x.label).join(', ')} {off.length > 1 ? 'are' : 'is'} off in settings.json.</strong>
+      <strong>Not the default: {off.map((x) => x.label).join(', ')} {off.length > 1 ? 'are' : 'is'} off (Settings tab).</strong>
       <ul>
         {off.map((x) => (
           <li key={x.key}>
@@ -75,7 +75,7 @@ export function OptionsWarning(props: { options?: ui.PostOptionState; reset?: ()
         ))}
       </ul>
       {props.reset ? (
-        <button type="button" className="n-btn" disabled={props.busy} onClick={props.reset} title="Writes checkIn, combineShares, cancellationSync and arAccounts as on into settings.json">
+        <button type="button" className="n-btn" disabled={props.busy} onClick={props.reset} title="Switches these operations back on (Settings tab)">
           Reset default
         </button>
       ) : (
@@ -117,7 +117,7 @@ export function PostOptions(props: { m: Migration; ops?: Operations }) {
           </span>
         </div>
       ))}
-      <div className="n-optrow" title="A reservation whose block is in OPERA Cloud or in this export is created with it. One whose block is not there yet is created without it and linked when the block is posted. Linked = linked when the reservation is created. Always done: there is no switch.">
+      <div className="n-optrow" title="A reservation is created with its block when the block is in OPERA Cloud or in this export; otherwise it is linked once the block is posted. Always done.">
         <span className="n-check n-optfixed">Block links</span>
         <span className="n-dim">
           {ops.blockLinks.atCreate} linked

@@ -112,8 +112,8 @@ export default function Shares(props: { active: boolean; round: number; onGo: (l
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <h1>
-        Shares reservation
-        <Hint text="Each V5 share with its main leg (the one the others join in OPERA Cloud) and how many of its other legs are joined. It reads the extract and the last read-back of Future reservations, offline: Refresh from OPERA Cloud there reads OPERA Cloud again. A main leg still missing legs shows only here. This screen never changes OPERA Cloud." />
+        Shared reservations
+        <Hint text="Each V5 share with its main leg and how many of its other legs are joined in OPERA Cloud. Uses the last read of Future reservations; refresh it there. Only reads." />
       </h1>
 
       <section className={'av-card av-banner ' + tone} aria-live="polite">

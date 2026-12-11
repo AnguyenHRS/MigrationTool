@@ -6,7 +6,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { App, errorText, EventsOn, failure, output, Result } from '../../api'
 import { ui } from '../../wailsjs/go/models'
 import { Doc, ExportCode, exportNeed, listTitle, notFound, removeCloud, setCloud } from '../../screens/mappingModel'
-import { Pill } from '../parts'
+import { Pill, whyOff } from '../parts'
 import type { Migration } from './migration'
 
 // Row is one line of a list's table: V5 codes that need an OPERA Cloud code.
@@ -259,7 +259,20 @@ export default function MapTodo(props: {
           )}
           {all.length > 0 && (
             <div className="n-row">
-              <button type="button" className="n-btn primary" onClick={save} disabled={!dirty || invalid || busy || shared}>
+              <button
+                type="button"
+                className="n-btn primary"
+                onClick={save}
+                disabled={!dirty || invalid || busy || shared}
+                title={
+                  whyOff([
+                    [busy, 'Wait: the mapping is being read'],
+                    [shared, 'This mapping folder is read-only: make a working copy in More tools'],
+                    [!dirty, 'Pick a code first'],
+                    [invalid, 'A picked code is not an OPERA Cloud code: correct it first'],
+                  ]) || 'Save the picked codes in the mapping'
+                }
+              >
                 Save {listTitle(f.name)}
               </button>
               {dirty && <Pill tone="warn">not saved yet</Pill>}

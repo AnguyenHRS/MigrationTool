@@ -239,14 +239,14 @@ export default function Availability(props: { active: boolean; round: number; on
       {/* The banner: the outcome, Refresh with the read time and What is compared (user, 2026-11-12). */}
       <section className={'av-card av-banner ' + tone} aria-labelledby="av-banner-h" aria-live="polite">
         <div className="av-banner-top">
-          <h2 id="av-banner-h">Room Availability Comparison</h2>
+          <h2 id="av-banner-h">Room availability comparison</h2>
           {situation === 'done' && (
             <div className="av-refresh">
               <button
                 type="button"
                 className="n-btn av-refresh-btn"
                 onClick={refresh}
-                title="Read the business date and the availability of every room type for the report's nights from OPERA Cloud (GETs only), save it, then compare. Nothing is sent."
+                title="Read the business date and the availability of every room type for the report's nights from OPERA Cloud (read-only), save it, then compare. Nothing is sent."
               >
                 Refresh from OPERA Cloud
               </button>
@@ -258,7 +258,7 @@ export default function Availability(props: { active: boolean; round: number; on
         {situation === 'comparing' && (
           <div className="n-row">
             <Pill tone="idle">{busy}…</Pill>
-            <span className="n-dim mono">{lines[lines.length - 1] ?? (busy === 'Comparing' ? 'Reading the V5 files' : 'Reading OPERA Cloud (GETs only)')}</span>
+            <span className="n-dim mono">{lines[lines.length - 1] ?? (busy === 'Comparing' ? 'Reading the V5 files' : 'Reading OPERA Cloud (read-only)')}</span>
             <button type="button" className="n-btn" onClick={stop} title="Stops the comparison; nothing is sent">
               Stop
             </button>
@@ -718,7 +718,7 @@ function Balancer(props: { a: AvailOut; cell?: Pick; picked: boolean; onCell: (c
               {allOpen ? '− Collapse all' : '+ Expand all'}
             </button>
             <span className="av-sep" />
-            <span className="av-sub">Big number:</span>
+            <span className="av-sub">Main number:</span>
             {(
               [
                 ['v5', 'V5'],
@@ -944,7 +944,7 @@ function Why(props: { rows: WhyRow[]; bal?: Balance; difference: number; diffNig
       id="av-why"
       flush
       title="Why it does not balance"
-      hint="Every room night of difference under one cause: hotel-level causes first, then each reservation under its first problem. What is left is Cause not defined and should be 0. Reservation tracking lists every problem of each reservation. Reservations not posted that are in a deducting block still holding their room change nothing; posted reservations whose arrival dates were never read back are not counted."
+      hint="Every room night of difference goes under one cause: hotel causes first, then each reservation under its first problem. What is left is Cause not defined and should be 0."
       summary={n(props.difference) + ' room nights · ' + n(props.rows.find((r) => r.key === 'notDefined')?.roomNights ?? 0) + ' cause not defined'}
     >
       <div className="av-why-head">
@@ -1002,7 +1002,7 @@ function Why(props: { rows: WhyRow[]; bal?: Balance; difference: number; diffNig
           {blockNote && (
             <span>
               Block statuses not configured
-              <Hint text="Some block statuses have no OPERA Cloud configuration in the hotel's cloud lists: use Load OC Codes on the Map step to read it (read-only); until then DEF and ACT deduct." />
+              <Hint text="Some block statuses have no OPERA Cloud setup in the loaded codes: use Load OC Codes on Step 3 Map; until then DEF and ACT deduct." />
             </span>
           )}
           {b && b.heldByBlock > 0 && <span>{n(b.heldByBlock)} not posted, held by their block</span>}

@@ -12,9 +12,11 @@ import (
 )
 
 // The Setting tab (phase 41c, user 2026-11-27) shows the settings file's keys that have no
-// other screen. The keys of Step 1 Connect (Migration postings, card numbers with the day code,
-// child ages) stay there only, so they are not on this list and SetGeneralSetting refuses them.
+// other screen. The keys of Step 1 Connect (Migration postings, child ages) and the card-number
+// switch (its own row on the tab, with the day code) are not on this list and SetGeneralSetting
+// refuses them.
 // combineShares is shown but read-only: always on in the app (decisions.md 2026-11-18).
+// extractIdColumn is set only with Match by on Reservation tracking (user, 2026-12-11: one place).
 var generalKeys = []string{
 	"checkIn", "checkInIgnoreWarnings", "forceAssignRoom", "combineShares", "cancellationSync", "sendDiscounts", "arAccounts",
 	"arAccountType", "arAddressType", "addMissingARAddress", "missingARAddressText", "updateChangedRecords", "resendUnchangedRecords", "createProfileFromReservationXML",
@@ -24,15 +26,14 @@ var generalKeys = []string{
 	"profileMatchFields", "lastNameAllCapitals", "skipSystemComments", "udfStampPrefix",
 	"arrivalDepartureToLocalTime", "hotelTimeZone",
 	"workers", "pauseAfterErrors",
-	"extractIdColumn",
 }
 
 // readOnlyKeys are shown in the tab but not changed from it.
 var readOnlyKeys = []string{"combineShares"}
 
-// upperKeys hold OPERA Cloud codes (or a column name): saved trimmed and upper-cased, as the
+// upperKeys hold OPERA Cloud codes: saved trimmed and upper-cased, as the
 // Migration postings card does.
-var upperKeys = []string{"arAccountType", "arAddressType", "overwriteCardType", "defaultRatePlanCode", "defaultCancellationReason", "commissionBankAccount", "extractIdColumn"}
+var upperKeys = []string{"arAccountType", "arAddressType", "overwriteCardType", "defaultRatePlanCode", "defaultCancellationReason", "commissionBankAccount"}
 
 // SettingRow is one key of the Setting tab. Value and Default are JSON text (the key's type
 // varies); Set: the key is in the settings file (else the default applies).

@@ -19,7 +19,7 @@ import ManualResolve from '../post/ManualResolve'
 import { hideResolved } from '../post/resolveModel'
 import { verifyAgain, verifyAgainText } from './verifyModel'
 import { Summary, troubleshootPrompt } from '../../screens/Post'
-import { Hint, Pill, StepHead } from '../parts'
+import { Hint, Pill, StepHead, whyOff } from '../parts'
 import { operationsOf, OptionsWarning, PostOptions } from './PostOptions'
 import type { Migration } from './migration'
 import { fileBar, folderLine, folderTiles, kinds, planned, stageLine, type Counts, type FolderTiles as FolderTilesData, type PostBatch } from './postProgress'
@@ -54,7 +54,7 @@ const fixes: { keys: string[]; re?: RegExp; fix: string }[] = [
   { keys: ['negotiated rate dates overlap'], fix: 'The profile already has this negotiated rate for overlapping dates in OPERA Cloud. Check the rate on the profile there; if it is the same, nothing more is needed. Otherwise end or remove the old one in OPERA Cloud, then post again.' },
   { keys: ['ar account number already belongs'], fix: 'The AR account number is already on another OPERA Cloud profile (often a duplicate profile). Decide which profile keeps it and fix it in OPERA Cloud, then post again.' },
   { keys: ['fof00073', 'authorization'], fix: 'The check-in needs a card authorization. Add the card’s token to tokens.csv (or post the reservation with a payment method that needs none), then post again.' },
-  { keys: ['fof00094', 'invalid cashier'], fix: 'The cashier in the posting settings is not valid in OPERA Cloud. Pick a valid one in Step 1, More options.' },
+  { keys: ['fof00094', 'invalid cashier'], fix: 'The cashier in the posting settings is not valid in OPERA Cloud. Pick a valid one in Step 1 Connect, Migration postings.' },
   { keys: ['crm01461', 'invalid phone use type'], fix: 'A phone type is not valid in OPERA Cloud (an email address sent as a phone?). Check the phone and email type mapping in Map codes, then Check and Review again.' },
   { keys: ['par01315'], fix: 'A package needs a Package Wrapper transaction code. Map the V5 package transaction code to the hotel’s wrapper code in Map codes, then Check and Review again.' },
   { keys: ['gen01346', 'json validation error'], fix: 'A field holds a value OPERA Cloud does not accept, often an empty code. Look at the record’s problems in the dry run, fix the mapping or the V5 data, then Check and Review again.' },
@@ -100,7 +100,7 @@ function StoreProblem(props: { gate: ui.Gate; hotelId: string; onDone: (note: st
   if (gate.store === 'sync') {
     return (
       <div className="n-row">
-        <button type="button" className="n-btn" onClick={() => run(() => App.AcceptSyncFolder(), () => '')} title="Post with the job store where it is, until the app closes">
+        <button type="button" className="n-btn" onClick={() => run(() => App.AcceptSyncFolder(), () => '')} title="Post with the tool's records where they are, until the app closes">
           Post from here anyway
         </button>
         {err && <div className="n-msg err">{err}</div>}
@@ -113,7 +113,7 @@ function StoreProblem(props: { gate: ui.Gate; hotelId: string; onDone: (note: st
       <>
         <div className="n-row">
           <input className="mono" value={code} onChange={(e) => setCode(e.target.value)} title={`Type the hotel code ${props.hotelId} to use this store`} aria-label="Hotel code to use this store" />
-          <button type="button" className="n-btn" disabled={!codeOK} onClick={() => run(() => App.AdoptStore(code), () => 'This job store now posts to the hotel. Records the other store posted are found in OPERA Cloud by the next post, not created again.')} title="Use this hotel folder's store for the hotel from now on. Post from the other store instead if it holds the hotel's posts.">
+          <button type="button" className="n-btn" disabled={!codeOK} onClick={() => run(() => App.AdoptStore(code), () => 'This folder\'s records now post to the hotel. Records the other folder posted are found in OPERA Cloud by the next post, not created again.')} title="Use this hotel folder's store for the hotel from now on. Post from the other store instead if it holds the hotel's posts.">
             Use this store for the hotel
           </button>
         </div>
@@ -148,7 +148,7 @@ function CompletionBanner(props: { hotel: ui.HotelCard; onVerify: () => void }) 
       <div className="n-row" style={{ width: '100%' }}>
         <strong style={{ flex: '1 1 320px' }}>
           {props.hotel.postedSinceComplete ? 'Posted again after the migration was marked complete' : 'Marked complete, but ' + verifyAgainText(props.hotel)}
-          <Hint text="Complete means every future reservation is posted, every V5 booking is found in the extract file, OPERA Cloud availability matches V5, OPERA Cloud was read after the last post, and no step is open in the job store." />
+          <Hint text="Complete means: every future reservation posted, every V5 booking in the extract, availability matching V5, OPERA Cloud read after the last post, and no open step." />
         </strong>
         <button type="button" className="n-btn" onClick={props.onVerify} title="Step 6: the completion checks">
           Open Verify
@@ -233,7 +233,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   // Records resolved by hand (phase 23d): their rows leave the Pending list.
   const [byHand, setByHand] = useState<string[]>([])
   const [resolving, setResolving] = useState(false)
-  useEffect(() => props.m.setRunning('Manual resolved', resolving), [resolving])
+  useEffect(() => props.m.setRunning('Resolved by hand', resolving), [resolving])
   const readByHand = () =>
     App.ResolvedByHand()
       .then(setByHand)
@@ -444,7 +444,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const ops = operationsOf(dry)
   const options = (
     <div className="n-optbox">
-      <h3 title="The numbers are from the dry run. The options come from settings.json and cannot be changed here; a changed Cancel reservations needs the dry run again.">Operations</h3>
+      <h3 title="The numbers are from the dry run. The options are set on the Settings tab, not here; a change needs the dry run again.">Operations</h3>
       <OptionsWarning options={props.m.options} />
       <PostOptions m={props.m} ops={ops} />
       {!ops && <span className="n-dim">The dry run of this folder was made before these were counted: run it again in Review to see the numbers.</span>}
@@ -459,14 +459,14 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="close-post-title">
           <h3 id="close-post-title">A post is running</h3>
           <p className="sub">
-            Closing now would cut off the records being sent. The app can stop after the records being sent, sort the files and then close. The rest stays in the folder for the next post.
+            Closing now would cut off the records being sent. The app can stop after them, sort the files and close; the rest waits for the next post.
           </p>
           <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}>
             <button className="b" onClick={() => setAskClose(false)}>
               Keep posting
             </button>
             <button className="b primary" onClick={closeAfterPost}>
-              Stop after the current records, then close
+              Stop after the current record, then close
             </button>
           </div>
         </div>
@@ -479,7 +479,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
       {closeDialog}
       <StepHead
         title="Post to OPERA Cloud"
-        hint="Send the records to OPERA Cloud. Posting cannot be undone. After the post every file goes to its subfolder: Success, Failed, UPDATE (in OPERA Cloud, only the update is left), Pending (waits) or Ignore. What failed or waits is in the Pending list under Details."
+        hint="Send the records to OPERA Cloud. Posting cannot be undone. After the post each file goes to Success, Failed, UPDATE, Pending or Ignore; what failed or waits is listed under Details."
         note={!busy && sum && open ? open : undefined}
         back={{ label: 'Back: Review', title: 'Step 4: the dry run', onClick: props.onReview, step: 3 }}
         next={{ label: 'Next: Verify', title: 'Step 6: check that the migration is complete', onClick: props.onVerify, primary: !allPosted, step: 5 }}
@@ -533,14 +533,12 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
         ) : allPosted ? (
           <div className="n-row">
             <Pill tone="ok">Everything is posted</Pill>
-            <button type="button" className="n-btn primary" onClick={props.onVerify} title="Step 6: check that the migration is complete">
-              Next: Verify
-            </button>
+            <span className="n-dim">Next: Verify (top right).</span>
           </div>
         ) : nothingLeft ? (
           <>
             <h2>Nothing left to post</h2>
-            <p>No XML file is left in the folder; the failed files are in its Failed folder (UPDATE when the record is in OPERA Cloud and only its update was refused) and the waiting ones in Pending. Fix what Needs attention lists, then use Post failed files again (or put the next export in the folder) and Check.</p>
+            <p>No XML file is left in the folder. Fix what Needs attention lists, then use Move failed files back (or put the next export in the folder) and Check.</p>
           </>
         ) : ready ? (
           <>
@@ -549,7 +547,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
               {post?.postAfterDry ? `${plural(remaining, 'record')} left to post. ` : total > 0 ? `The dry run plans ${plural(total, 'record')}. ` : ''}
             </p>
             {options}
-            <label title="How many records to send now, in the order of the dry run (profiles, packages, rates, blocks, reservations, stays). Each file counts as one record, with its own extra steps. The next post goes on with the rest.">
+            <label title="How many records to send now, in the order of the dry run. Each file is one record. The next post goes on with the rest.">
               <span>Number of records</span>
               <input className="mono" type="number" min={1} step={1} value={count} onChange={(e) => setCount(e.target.value)} style={{ maxWidth: 140 }} />
             </label>
@@ -583,7 +581,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
             ) : (
               <div className="n-row">
                 <button type="button" className="n-btn primary" onClick={gate?.validated || planChange ? props.onReview : props.onCheck} title="Check and Review run again after a file, the mapping or the settings changed">
-                  {gate?.validated || planChange ? 'Go to Review' : 'Go to Check'}
+                  {gate?.validated || planChange ? 'Go to Review' : 'Go to Check files'}
                 </button>
               </div>
             )}
@@ -593,7 +591,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
         {err && <div className="n-msg err">{err}</div>}
         {!busy && (steps?.open ?? 0) > 0 && (
           <div className="n-row">
-            <span className="n-dim">Steps not done in the job store:</span>
+            <span className="n-dim">Steps not done yet:</span>
             <OpenStepsButton result={steps} open={showOpen} onToggle={() => setShowOpen(!showOpen)} />
           </div>
         )}
@@ -609,8 +607,8 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
         )}
         {!busy && !!folder && (
           <div className="n-row">
-            <button type="button" className="n-btn" aria-expanded={showFailed} onClick={() => setShowFailed(!showFailed)} title="List the files of the Failed, UPDATE and Pending folders and move them back, to post their failed or waiting steps again without a new export">
-              Post failed files again…
+            <button type="button" className="n-btn" aria-expanded={showFailed} onClick={() => setShowFailed(!showFailed)} title="List the files of the Failed, UPDATE and Pending folders and move them back into the folder, so the next post tries them again. Nothing is posted here.">
+              Move failed files back…
             </button>
           </div>
         )}
@@ -623,8 +621,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
       {!busy && !live && last?.interrupted === true && (
         <section className="n-card" aria-label="Interrupted post">
           <div className="n-msg err">
-            The post of {runTime(last.run)} was interrupted: the app or the PC stopped while it ran. What it sent is in the job store, and the next post checks the records it left
-            unfinished before sending anything.
+            The post of {runTime(last.run)} was interrupted: the app or the PC stopped while it ran. The next post checks the records it left unfinished before sending anything.
           </div>
           <div className="n-row">
             <button type="button" className="n-btn primary" onClick={() => sortFiles(last.out ?? '').then(endRound)} title="Move each file to Success, Failed, UPDATE, Pending or Ignore; only the files the post did not send stay">
@@ -643,7 +640,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
       {!busy && !report && !!sum?.run && (
         <section className="n-card">
           <div className="n-row">
-            <button type="button" className="n-btn" onClick={() => showReport(sum.run ?? '')} disabled={reporting || !!task} title="What failed in the last post and how to fix it. On a large hotel this takes minutes, and nothing else can run meanwhile.">
+            <button type="button" className="n-btn" onClick={() => showReport(sum.run ?? '')} disabled={reporting || !!task} title={whyOff([[reporting, 'The report is being read'], [task, `Wait: ${task} is running`]]) || 'What failed in the last post and how to fix it. Nothing else can run meanwhile.'}>
               {reporting ? 'Reading the report…' : 'Show report of the last post'}
             </button>
             <span className="n-dim">On a large hotel this can take minutes.</span>
@@ -687,7 +684,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
       {(busy || sum) && (
         <section className="n-card n-more">
           <button type="button" className="n-disclose" aria-expanded={details} onClick={() => setDetails(!details)} title="The Pending list (what failed or waits, and why; warnings on request), the run files and the AI's error report">
-            <span>Details (Pending list, run files, AI causes, sent bodies)</span>
+            <span>Details (Pending list, run folder, AI, sent bodies)</span>
             <span aria-hidden="true">{details ? '−' : '+'}</span>
           </button>
           {details && (
@@ -697,19 +694,19 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
                   {sum.run && <span className="n-dim mono">run {sum.run}</span>}
                   {sum.out && (
                     <button type="button" className="n-btn" onClick={() => App.OpenRunFolder(sum.out ?? '').catch((e) => setErr(errorText(e)))} title="Open the run folder: summary, problems, file outcomes, report.csv and the requests sent">
-                      Run files
+                      Open run folder
                     </button>
                   )}
                   {sum.run && (
                     <button type="button" className="n-btn" onClick={() => askAI(troubleshootPrompt(sum.run ?? '', folder))} title="Ask the AI assistant to find the causes and write an error report for this run">
-                      ✦ AI causes
+                      ✦ Ask the AI why
                     </button>
                   )}
                 </div>
               )}
               {!busy && sorted && <div className="n-msg ok">{sorted}</div>}
               {!busy && report && <div className="n-dim mono">Error report: {report.csv}</div>}
-              {!busy && byHandText(report?.byHand) && <div className="n-dim">Resolved by hand (in the job store): {byHandText(report?.byHand)}</div>}
+              {!busy && byHandText(report?.byHand) && <div className="n-dim">Resolved by hand: {byHandText(report?.byHand)}</div>}
               {busy && (batch?.lines.length ?? 0) > 0 && <pre className="log" style={{ maxHeight: 180, overflow: 'auto' }}>{batch?.lines.join('\n')}</pre>}
               {!busy && (
                 <>

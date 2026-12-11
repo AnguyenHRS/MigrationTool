@@ -208,7 +208,7 @@ export default function UtilityStep(props: {
       const path = await App.SaveCSV('Save the AR template', 'resolve-ar.csv', file)
       if (!path) return
       const n = await App.ResolveTemplate('ar', path, arTemplateValues(rows))
-      setTemplateMsg('Saved with ' + n + (n === 1 ? ' account' : ' accounts') + ' to fill: put the OPERA Cloud AR number beside each, then Manual resolved on Step 5 Post.')
+      setTemplateMsg('Saved with ' + n + (n === 1 ? ' account' : ' accounts') + ' to fill: put the OPERA Cloud AR number beside each, then use Resolved by hand on Step 5 Post.')
     } catch (e) {
       setTemplateMsg(errorText(e))
     }
@@ -242,7 +242,7 @@ export default function UtilityStep(props: {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="n-row">
-        <button type="button" className="n-btn" onClick={props.onBack} disabled={!!busy} title={busy ? 'Wait for the task to finish, or stop it' : 'Back to the five utilities'}>
+        <button type="button" className="n-btn" onClick={props.onBack} disabled={!!busy} title={busy ? 'Wait for the task to finish, or stop it' : 'Back to all utilities'}>
           ← All utilities
         </button>
       </div>
@@ -359,7 +359,7 @@ export default function UtilityStep(props: {
                 </button>
               )}
               {g.fix === 'postings' && (
-                <button type="button" className="n-btn" onClick={props.onConnect} title="Step 1 Connect, More options: the Migration postings">
+                <button type="button" className="n-btn" onClick={props.onConnect} title="Step 1 Connect: the Migration postings">
                   Connect
                 </button>
               )}
@@ -523,7 +523,7 @@ export default function UtilityStep(props: {
                   type="button"
                   className="b small"
                   onClick={saveARTemplate}
-                  title="A CSV for Manual resolved (Step 5 Post): the account numbers of the waiting lines, for AR accounts made by hand in OPERA Cloud"
+                  title="A CSV for Resolved by hand (Step 5 Post): the waiting accounts, for AR accounts made by hand in OPERA Cloud"
                 >
                   AR template ({arTemplateValues(rows).length})
                 </button>

@@ -459,7 +459,7 @@ func (b *builder) ownPMSID(refs []ExternalReference, rid string, correct bool) [
 }
 
 // SharerOwnPMSIDHint names the switch that sends a reservation with its own ID as PMSID.
-const SharerOwnPMSIDHint = `switch on "Send sharers with their own PMSID" (Step 1 Connect, More options; setting sharerOwnPMSID) to send it with its own ID`
+const SharerOwnPMSIDHint = `switch on "Send sharers with their own reservation ID" (Step 1 Connect, Migration postings; setting sharerOwnPMSID) to send it with its own ID`
 
 // PMSIDNotOwnProblem is the error of a reservation whose PMSID is another reservation's while
 // the setting sharerOwnPMSID is off (phase 35e).

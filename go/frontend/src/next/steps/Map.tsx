@@ -63,12 +63,16 @@ export default function MapStep(props: { m: Migration; active: boolean; onBack: 
     if (props.active && !loadingLists && !checking) loadAge()
   }, [props.active, loadingLists, checking])
   useEffect(() => m.setRunning('loading the OPERA Cloud codes', loadingLists), [loadingLists])
+  // Load OC Codes does what it does on Step 2: load the codes, then run this step's own check
+  // again (UI review 2026-12-11: the same button behaves the same on both steps).
   const loadCodes = async () => {
     setLoadingLists(true)
     setCheckErr('')
+    let ok = false
     try {
       const r = await App.RefreshCatalogue()
       if (r.exitCode !== 0) setCheckErr('Loading the OPERA Cloud codes failed: ' + (failure(r) || r.log.join(' ')))
+      else ok = true
       await m.refreshMapHeld()
       setTodoKey((k) => k + 1) // the to-do and More tools read the lists again
       setToolsKey((k) => k + 1)
@@ -77,6 +81,7 @@ export default function MapStep(props: { m: Migration; active: boolean; onBack: 
     } finally {
       setLoadingLists(false)
     }
+    if (ok) await runCheck()
   }
   const agoText = !lists?.set || !lists.loadedAt ? 'not loaded yet' : `loaded ${lists.ageMinutes < 90 ? lists.ageMinutes + ' min' : Math.round(lists.ageMinutes / 60) + ' h'} ago${lists.stale ? ' (older than 24 h)' : ''}`
   useEffect(() => {
@@ -126,9 +131,9 @@ export default function MapStep(props: { m: Migration; active: boolean; onBack: 
     <>
       <StepHead
         title="Map the codes"
-        hint="The lists below hold the V5 codes of the export that still need an OPERA Cloud code. Open a list, pick the codes, save. Check the mapping (read-only, against the saved OPERA Cloud lists) runs when the step opens and again from its button; it shows problems in the whole mapping and does not block Review. After a save, check the files again in Step 2: Review needs that clean check. An empty mapping file is fine: its codes go by the same code in OPERA Cloud. More tools holds Excel for the hotel, every mapping file and the AI suggestions."
+        hint="The lists hold the V5 codes of the export that still need an OPERA Cloud code: open a list, pick the codes, save, then check the files again in Step 2. An empty mapping file is fine: its codes go by the same code in OPERA Cloud."
         note={left}
-        back={{ label: 'Back: Check the files again', title: 'Step 2: check the files again with the new mapping', onClick: props.onBack, step: 1 }}
+        back={{ label: 'Back: Check files', title: 'Step 2: check the files again with the new mapping', onClick: props.onBack, step: 1 }}
         next={{ label: 'Next: Review', title: 'Step 4: the dry run', onClick: props.onNext, step: 3 }}
       />
       <MapTodo
@@ -151,13 +156,13 @@ export default function MapStep(props: { m: Migration; active: boolean; onBack: 
               <Pill tone={note.tone}>{checking ? 'Checking…' : note.text}</Pill>
             )}
             {!checking && !fresh && (
-              <button type="button" className="n-btn" onClick={runCheck} disabled={!!m.running} title="Checks every mapping file against the saved OPERA Cloud codes (loaded once when there are none). Read-only.">
+              <button type="button" className="n-btn" onClick={runCheck} disabled={!!m.running} title={m.running ? `Wait for ${m.running} to finish` : 'Checks every mapping file against the saved OPERA Cloud codes. Read-only.'}>
                 Check the mapping
               </button>
             )}
             {!checking && (
               <>
-                <button type="button" className="n-btn" onClick={loadCodes} disabled={!!m.running} title="Downloads the OPERA Cloud codes (read-only) and saves them for the mapping, the checks and the dry run. Closes the Post gate until the files are checked again.">
+                <button type="button" className="n-btn" onClick={loadCodes} disabled={!!m.running} title={m.running ? `Wait for ${m.running} to finish` : 'Loads the OPERA Cloud codes again (read-only), then checks the mapping again. Check the files again afterwards.'}>
                   {loadingLists ? 'Loading…' : 'Load OC Codes'}
                 </button>
                 <span className="n-dim" title="Age of the saved OPERA Cloud codes; Step 2's Check loads them again after 24 h">

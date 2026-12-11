@@ -14,7 +14,7 @@ import { countRows } from './utilityModel'
 const action = 'ar-accounts'
 const fileKey = 'update:' + action
 const intro =
-  'For a hotel that migrates only some AR accounts: the profile post runs with arAccounts off (settings.json) and this tab creates the accounts of the hotel\'s list, each on the profile that carries its V5 AR number, once that profile is in OPERA Cloud. NEW_ACCOUNT_NO gives the account another number in OPERA Cloud (empty = the V5 number); the AR ledger then follows the new number, and with arAccounts off its lines of accounts not on the list are Ignore. The name, email and telephones come from the profile in OPERA Cloud. Check reads OPERA Cloud and sends nothing.'
+  'For a hotel that migrates only some AR accounts (Create AR accounts off on the Settings tab): creates the accounts of the hotel\'s list on the profiles that carry their V5 AR number. NEW_ACCOUNT_NO gives an account another number (empty = the V5 number). Check only reads.'
 
 // What each status means on this tab, for the outcome line and the filter.
 const statusText: Record<Row['status'], string> = {
@@ -251,7 +251,7 @@ export default function ARAccountsTab(props: { hotelId: string; active: boolean;
 
         {!busy && file.trim() && (
           <div className="n-row">
-            <button type="button" className={'n-btn' + (sit === 'failed' || sit === 'unchecked' ? ' primary' : '')} onClick={check} title="Reads the file, the job store and OPERA Cloud and lists what each line would do. Sends nothing.">
+            <button type="button" className={'n-btn' + (sit === 'failed' || sit === 'unchecked' ? ' primary' : '')} onClick={check} title="Reads the file and OPERA Cloud and lists what each line would do. Sends nothing.">
               Check again
             </button>
           </div>

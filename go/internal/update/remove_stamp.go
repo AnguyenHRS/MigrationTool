@@ -25,7 +25,7 @@ type StampCloud interface {
 }
 
 func (RemoveStamp) Name() string  { return "remove-stamp" }
-func (RemoveStamp) Title() string { return "Remove keywords" }
+func (RemoveStamp) Title() string { return "Remove V5 ID keywords" }
 func (RemoveStamp) Input() Input  { return Input{} }
 
 // stampFile is the jobs' source in the store: there is no export file.

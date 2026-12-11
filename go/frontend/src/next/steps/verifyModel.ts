@@ -32,7 +32,7 @@ export function verifyAgain(hotel: ui.HotelCard): boolean {
 // verifyAgainText says why a marked hotel is asked to verify again.
 export function verifyAgainText(hotel: ui.HotelCard): string {
   if (hotel.postedSinceComplete) return 'a post started after that'
-  return hotel.openSteps === 1 ? '1 step in the job store is not done' : hotel.openSteps + ' steps in the job store are not done'
+  return hotel.openSteps === 1 ? '1 post step is not done' : hotel.openSteps + ' post steps are not done'
 }
 
 // openChecks lists the checks that do not pass, the read of OPERA Cloud first: the other checks

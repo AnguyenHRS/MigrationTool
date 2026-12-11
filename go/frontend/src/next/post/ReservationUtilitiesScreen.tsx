@@ -18,7 +18,7 @@ const texts: Record<string, ResActionText> = {
     action: 'reservation-checkin',
     short: 'Checks in the reservations of a list of V5 confirmation numbers.',
     intro:
-      'One line per reservation: CONFIRMATION_NO (the V5 confirmation number, the PMSID the migration posted it with) and ROOM (the V5 room, through RoomsMapping; empty = the room the reservation holds in OPERA Cloud). The reservation is found in the job store, else by its PMSID in OPERA Cloud. A line is ready when the reservation is Reserved or Due in, arrives on the business date (OPERA Cloud checks in only today\'s arrivals) and has a room; a CSV room other than the one it holds is an error. A reservation without a room gets the CSV room assigned first. Setting checkInIgnoreWarnings applies as in the migration. Check reads OPERA Cloud and sends nothing.',
+      'CSV columns: CONFIRMATION_NO (V5 confirmation number) and ROOM (V5 room; empty = the room it holds). A line is ready when the reservation arrives on the business date and has a room; one without a room gets the CSV room first. Check only reads.',
     verb: 'Check in',
     busy: 'Checking in',
     noun: ['reservation', 'reservations'],
@@ -30,7 +30,7 @@ const texts: Record<string, ResActionText> = {
     action: 'reservation-cancel',
     short: 'Cancels the reservations of a list of V5 confirmation numbers.',
     intro:
-      'One line per reservation: CONFIRMATION_NO (the V5 confirmation number, the PMSID), CANCELLATION_REASON (the V5 reason code, through CancellationReasonCodesMapping; required), CANCELLATION_COMMENT and CANCELLATION_NO (the V5 cancellation number, kept as the external cancellation ID), both optional. The reservation is found in the job store, else by its PMSID in OPERA Cloud. A reservation in house, checked out or due out is never cancelled. Check reads OPERA Cloud and sends nothing.',
+      'CSV columns: CONFIRMATION_NO (V5 confirmation number), CANCELLATION_REASON (V5 code, required), CANCELLATION_COMMENT and CANCELLATION_NO (optional). A reservation in house, checked out or due out is never cancelled. Check only reads.',
     verb: 'Cancel reservations',
     busy: 'Cancelling',
     noun: ['reservation', 'reservations'],
@@ -40,9 +40,9 @@ const texts: Record<string, ResActionText> = {
   },
   'reservation-share': {
     action: 'reservation-share',
-    short: 'Shares reservations: each line joins a reservation to the main leg it names.',
+    short: 'Combines shares: each line joins a reservation to the main leg it names.',
     intro:
-      'One line per leg that joins: CONFIRMATION_NO (its V5 confirmation number, the PMSID) and SHARE_WITH (the V5 confirmation number of the main leg, the one that keeps the whole rate). For a share of 3 or more, list each leg with the same SHARE_WITH; they join one after the other. Both reservations are found in the job store, else by their PMSID, and must be Reserved or Due in. The share room is the main leg\'s, else the joining leg\'s; two different rooms are an error, and a leg without the room gets it after the join. A reservation that already shares with another one is an error: break that share in OPERA Cloud first. A pair the V5 export does not share is a warning: a later migration update of either reservation breaks the share again. Check reads OPERA Cloud and sends nothing.',
+      'CSV columns: CONFIRMATION_NO (the leg that joins) and SHARE_WITH (the main leg, which keeps the whole rate). For 3 or more legs, give each the same SHARE_WITH. Both must be Reserved or Due in; a reservation already in another share is an error. Check only reads.',
     verb: 'Combine shares',
     busy: 'Combining',
     noun: ['share', 'shares'],

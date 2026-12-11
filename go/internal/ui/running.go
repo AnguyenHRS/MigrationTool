@@ -19,7 +19,7 @@ var taskNames = map[string]string{
 	"update":      "an update",
 	"recovering":  "the start-up check of the last post (a large hotel takes a minute)",
 	"audit":       "reading the sent records",
-	"resolve":     "Manual resolved",
+	"resolve":     "Resolved by hand",
 	"rate":        "reading a rate",
 	"package":     "reading a package",
 	"restriction": "reading restrictions",

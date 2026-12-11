@@ -57,7 +57,7 @@ export default function ManualResolve(props: { hotelId: string; active: boolean;
   const runCheck = async () => {
     setErr('')
     setCheck(undefined)
-    setBusy('Checking the file against the job store and OPERA Cloud (read-only)…')
+    setBusy('Checking the file against OPERA Cloud (read-only)…')
     try {
       setCheck(await App.ResolveCheck(kind, csv))
     } catch (e) {
@@ -86,7 +86,7 @@ export default function ManualResolve(props: { hotelId: string; active: boolean;
 
   const apply = async () => {
     setErr('')
-    setBusy('Writing the job store…')
+    setBusy('Recording…')
     try {
       const r = await App.ResolveApply(kind, csv, dayCode, hotelCode)
       const o = output<ResolveOut>(r)
@@ -111,9 +111,9 @@ export default function ManualResolve(props: { hotelId: string; active: boolean;
           type="button"
           className="n-btn"
           onClick={() => setStage('code')}
-          title="Tell the job store about reservations, blocks or AR accounts made by hand in OPERA Cloud (a CSV file, checked first). Asks for the day code."
+          title="Record reservations, blocks or AR accounts made by hand in OPERA Cloud (a CSV file, checked first), so their waiting steps go on. Asks for the day code."
         >
-          Manual resolved
+          Resolved by hand
         </button>
         {done && <span className="n-dim">{done}</span>}
       </span>
@@ -123,7 +123,7 @@ export default function ManualResolve(props: { hotelId: string; active: boolean;
   if (stage === 'code') {
     return (
       <span className="n-row" role="group" aria-label="Day code" style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
-        <label title="The day code, the same code as the card-number switch on Connect">
+        <label title="The day code, the same code as the card-number switch on the Settings tab">
           Day code{' '}
           <input
             className="mono"
@@ -150,8 +150,8 @@ export default function ManualResolve(props: { hotelId: string; active: boolean;
   return (
     <section className="n-card" aria-labelledby="manual-resolved" style={{ width: '100%' }}>
       <h2 id="manual-resolved">
-        Manual resolved
-        <Hint text="A record made by hand in OPERA Cloud is told to the job store: name each pair (V5 value, OPERA Cloud value) in a CSV file; the tool reads OPERA Cloud to prove it, then Apply writes the job store. Nothing is sent to OPERA Cloud. The CSV templates are in Reservation tracking (reservations, blocks) and in Post migration → AR ledger." />
+        Resolved by hand
+        <Hint text="For records made by hand in OPERA Cloud: a CSV pairs each V5 value with its OPERA Cloud value; the tool reads OPERA Cloud to prove it, then Apply records it. Nothing is sent. Templates: Reservation tracking and the AR ledger utility." />
       </h2>
       <div className="n-row n-form" style={{ maxWidth: 'none', alignItems: 'flex-end' }}>
         <label>
@@ -220,7 +220,7 @@ export default function ManualResolve(props: { hotelId: string; active: boolean;
                       <td>
                         <Pill tone={l.status === 'refused' ? 'bad' : l.status === 'ready' ? 'ok' : 'idle'}>{l.status === 'done' ? 'already done' : l.status}</Pill>
                       </td>
-                      <td>{l.problem ?? (l.storeStatus ? 'job store: ' + l.storeStatus : '')}</td>
+                      <td>{l.problem ?? (l.storeStatus ? 'recorded: ' + l.storeStatus : '')}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -229,7 +229,7 @@ export default function ManualResolve(props: { hotelId: string; active: boolean;
           )}
           {ready > 0 && (
             <div className="n-row n-form" style={{ maxWidth: 'none', alignItems: 'flex-end' }}>
-              <label title={'Type ' + props.hotelId + ' to confirm the write to the job store'}>
+              <label title={'Type the hotel code ' + props.hotelId + ' to confirm'}>
                 Hotel code
                 <input className="mono" value={hotelCode} onChange={(e) => setHotelCode(e.target.value)} autoComplete="off" style={{ width: 120 }} />
               </label>
@@ -238,7 +238,7 @@ export default function ManualResolve(props: { hotelId: string; active: boolean;
                 className="n-btn primary"
                 onClick={apply}
                 disabled={!codeOK || !!busy}
-                title={codeOK ? 'Writes the ready lines to the job store as resolved by hand; nothing is sent to OPERA Cloud' : 'Type the hotel code first'}
+                title={codeOK ? 'Records the ready lines as resolved by hand; nothing is sent to OPERA Cloud' : 'Type the hotel code first'}
               >
                 Apply {ready}
               </button>

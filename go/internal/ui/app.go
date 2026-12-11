@@ -551,7 +551,7 @@ type MappingFile struct {
 	Missing      bool     `json:"missing"`    // an optional file the folder does not have yet (created on save)
 	Name         string   `json:"name"`
 	NotInCloud   int      `json:"notInCloud"` // cloud codes with V5 codes that the cloud list lacks (validation errors)
-	Optional     bool     `json:"optional"`   // mapping.Exceptions: unmapped codes are normal, never added by AddExportCodes
+	Optional     bool     `json:"optional"`   // mapping.Exceptions: unmapped codes are normal
 	V5Codes      int      `json:"v5Codes"`
 }
 
@@ -924,19 +924,13 @@ func (a *App) CheckMapping(offline bool) (Result, error) {
 
 // ExportCodes lists, per mapping file, the V5 codes an export folder uses and what each
 // resolves to now (mapping codes; offline, codes only).
-// A read of the same unchanged files is reused (ForgetExportCodes reads them again).
+// A read of the same unchanged files is reused.
 func (a *App) ExportCodes(folder string, subfolders bool) (Result, error) {
 	if err := a.licensed(); err != nil {
 		return Result{}, err
 	}
 	defer timed("ExportCodes")()
 	return a.command(a.codesCtx(), nil, codesArgs(a.abs(folder), subfolders)...)
-}
-
-// ForgetExportCodes makes the next ExportCodes or AddExportCodes read the export's files again
-// (the Mapping screen's "Read the XML files").
-func (a *App) ForgetExportCodes() {
-	a.codes.Forget()
 }
 
 // codesCtx is the context of a read of the export's codes. Its files' parsing is reported as the
@@ -959,101 +953,6 @@ func (a *App) codesCtx() context.Context {
 		}
 	}
 	return cli.WithCodesCache(progress.With(context.Background(), report), &a.codes)
-}
-
-// NewCodes are the V5 codes an export uses that one mapping file does not list yet. Unresolved
-// (they go nowhere today) and Defaulted (they took the file's default value) are subsets of
-// Codes, for the preview. Fields are in sorted key order.
-type NewCodes struct {
-	Codes      []string `json:"codes"`
-	Defaulted  []string `json:"defaulted"`
-	File       string   `json:"file"`
-	Unresolved []string `json:"unresolved"`
-}
-
-// AddExportCodes finds, for every mapping file of the current folder, every V5 code the export
-// uses that the file does not list yet, whatever resolves it today, so the mapping table shows
-// all of them and each can be changed. With apply, each is mapped as is (under the OPERA Cloud
-// code of the same name, merged into it when the file has that cloud code) and the file is saved
-// in its own layout; without, nothing is written (preview). A code that took the default value
-// now posts as itself (Not found when the cloud lacks it). The exception files are left alone.
-func (a *App) AddExportCodes(folder string, subfolders, apply bool) ([]NewCodes, error) {
-	if err := a.licensed(); err != nil {
-		return nil, err
-	}
-	if apply && a.isShared() {
-		return nil, errors.New("the shared mapping/ folder is read-only; make a working copy first")
-	}
-	r, err := a.command(a.codesCtx(), nil, codesArgs(a.abs(folder), subfolders)...)
-	if err != nil {
-		return nil, err
-	}
-	var found map[string][]cli.ExportCode
-	if r.ExitCode != cli.ExitOK || json.Unmarshal(r.Output, &found) != nil {
-		last := "the export could not be read"
-		if n := len(r.Log); n > 0 {
-			last = r.Log[n-1]
-		}
-		return nil, errors.New(last)
-	}
-	out := []NewCodes{}
-	for _, name := range sortedKeys(found) {
-		if isException(name) {
-			continue // its codes need no mapping (it lists exceptions only)
-		}
-		path, err := a.mappingPath(name)
-		if err != nil {
-			continue
-		}
-		d, err := readDoc(path) // an optional file the folder lacks is created
-		if err != nil {
-			continue // not in this folder (or broken: mapping check reports it)
-		}
-		known := map[string]bool{}
-		for _, e := range d.Collection {
-			for _, c := range e.V5 {
-				known[c] = true
-			}
-		}
-		nc := NewCodes{File: name, Codes: []string{}, Defaulted: []string{}, Unresolved: []string{}}
-		for _, c := range found[name] {
-			if known[c.Code] {
-				continue
-			}
-			nc.Codes = append(nc.Codes, c.Code)
-			switch {
-			case c.Cloud == "":
-				nc.Unresolved = append(nc.Unresolved, c.Code)
-			case c.Rule == string(mapping.RuleDefault):
-				nc.Defaulted = append(nc.Defaulted, c.Code)
-			}
-		}
-		fresh := nc.Codes
-		if len(fresh) == 0 {
-			continue
-		}
-		out = append(out, nc)
-		if !apply {
-			continue
-		}
-		for _, c := range fresh {
-			added := false
-			for i := range d.Collection {
-				if d.Collection[i].Cloud == c {
-					d.Collection[i].V5 = append(d.Collection[i].V5, c)
-					added = true
-					break
-				}
-			}
-			if !added {
-				d.Collection = append(d.Collection, mapping.Entry{Cloud: c, V5: []string{c}})
-			}
-		}
-		if err := mapping.WriteDoc(path, d); err != nil {
-			return out, fmt.Errorf("%s: %w", name, err)
-		}
-	}
-	return out, nil
 }
 
 func sortedKeys[V any](m map[string]V) []string {

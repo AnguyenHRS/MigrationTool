@@ -235,7 +235,7 @@ export default function InHouse(props: {
       <div>
         <h1>
           In-house reservations
-          <Hint text="Every guest in house in V5 (the in-house extract: RESERVATION_GENERAL_VIEW with RESV_STATUS CHECKED IN), followed until it is in house in OPERA Cloud in the V5 room, with its share joined. OPERA Cloud's arrival is the business date of the post (earlier nights are not migrated); a stay departing on or before the business date is not migrated. Refresh from OPERA Cloud reads the in-house list and the business date (GETs only). This screen never changes OPERA Cloud." />
+          <Hint text="Every V5 in-house guest, followed until in house in OPERA Cloud in the V5 room with its share joined. Arrival in OPERA Cloud is the business date of the post. This screen only reads OPERA Cloud." />
         </h1>
         <AboutLine
           items={[
@@ -270,7 +270,7 @@ export default function InHouse(props: {
                 className="n-btn av-refresh-btn"
                 onClick={refresh}
                 disabled={!!busy}
-                title="Read the reservations OPERA Cloud has in house and its business date (GETs only), save them, then compare. Nothing is sent."
+                title="Read the reservations OPERA Cloud has in house and its business date (read-only), save them, then compare. Nothing is sent."
               >
                 Refresh from OPERA Cloud
               </button>
@@ -349,7 +349,7 @@ export default function InHouse(props: {
                 )}
               >
                 <option value="attention">
-                  Need attention ({n(s.needAttention)})
+                  Needs attention ({n(s.needAttention)})
                 </option>
                 <option value="all">All ({n(out?.rows.length ?? 0)})</option>
                 {(Object.keys(stateText) as State[])
@@ -377,7 +377,7 @@ export default function InHouse(props: {
               className="n-btn"
               onClick={exportCSV}
               disabled={rows.length === 0 || !!busy}
-              title="Saves the reservations shown (this filter and search) to a CSV file: V5 confirmation (CONFIRMATION_NO), V5 RESV_NAME_ID, OPERA Cloud confirmation, state, OPERA Cloud status and issue. The file can be chosen as is in Reservation utilities (Check in, Cancel)."
+              title="Saves the reservations shown to a CSV file that Post migration › Reservation utilities (Check in, Cancel) can read as is."
             >
               Export CSV ({n(rows.length)})
             </button>
@@ -519,7 +519,7 @@ function Detail(props: { r: Row; onGo: (l: InLink) => void }) {
             onClick={() => props.onGo(r.link!)}
           >
             {r.link === "shares"
-              ? "Go to Shares reservation"
+              ? "Go to Shared reservations"
               : linkLabel[r.link]}
           </button>
         </div>

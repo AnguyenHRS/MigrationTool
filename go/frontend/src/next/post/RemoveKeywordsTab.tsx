@@ -13,7 +13,7 @@ import { countRows } from './utilityModel'
 
 const action = 'remove-stamp'
 const intro =
-  'Removes the V5 ID stamp (the keyword of the Keyword Type set on the Migration postings card, with the V5 profile ID as value) from every profile the job store created or matched. Other keywords are never touched. Check reads each profile in OPERA Cloud and sends nothing; Remove keyword removes the stamps after the hotel code is typed and reads each profile back.'
+  'Removes the V5 ID keyword (the Keyword Type of Migration postings, Step 1) from every profile the migration created or matched. Other keywords are never touched. Check only reads.'
 
 export default function RemoveKeywordsTab(props: { hotelId: string; active: boolean; onRunning: (on: boolean) => void }) {
   const [rows, setRows] = useState<Row[]>()
@@ -51,7 +51,7 @@ export default function RemoveKeywordsTab(props: { hotelId: string; active: bool
   const post = () => {
     const typed = code
     setCode('')
-    step('Removing the stamps', () => App.UpdatePost(action, '', typed, 0), (r) => {
+    step('Removing the V5 ID keywords', () => App.UpdatePost(action, '', typed, 0), (r) => {
       const o = output<RunOut>(r)
       setLast(o)
       if (o) setRows(o.rows)
@@ -66,7 +66,7 @@ export default function RemoveKeywordsTab(props: { hotelId: string; active: bool
   const outcome = s
     ? 'Removed from ' + s.changed + ' profiles' + (s.done ? ', ' + s.done + ' had none' : '') + (s.failed ? ', ' + s.failed + ' failed' : '')
     : rows
-      ? toSend + ' profiles hold their stamp' + (counts.Done ? ', ' + counts.Done + ' have none' : '') + (counts.Error ? ', ' + counts.Error + ' could not be read' : '')
+      ? toSend + ' profiles hold the V5 ID keyword' + (counts.Done ? ', ' + counts.Done + ' have none' : '') + (counts.Error ? ', ' + counts.Error + ' could not be read' : '')
       : ''
 
   return (
@@ -100,7 +100,7 @@ export default function RemoveKeywordsTab(props: { hotelId: string; active: bool
         )}
         {!busy && (
           <div className="n-row">
-            <button type="button" className={'n-btn' + (rows && !(toSend > 0 && !s) ? '' : ' primary')} onClick={check} title="Reads the keywords of every profile in the job store. Sends nothing.">
+            <button type="button" className={'n-btn' + (rows && !(toSend > 0 && !s) ? '' : ' primary')} onClick={check} title="Reads the keywords of every migrated profile. Sends nothing.">
               {rows ? 'Check again' : 'Check'}
             </button>
           </div>
@@ -114,7 +114,7 @@ export default function RemoveKeywordsTab(props: { hotelId: string; active: bool
             disabled={!canPost || !codeOK}
             title={!rows ? 'Check first' : !canPost ? 'Nothing to remove: check again after the next migration run' : codeOK ? 'One request per profile; each profile is read back. Other keywords are never sent.' : 'Type the hotel code first'}
           >
-            Remove keyword
+            Remove V5 ID keywords
           </button>
           <span className={canPost ? '' : 'n-dim'}>{!rows ? 'Check first' : s ? 'Nothing left to send' : toSend + (toSend === 1 ? ' profile' : ' profiles')}</span>
           <span title={'Type the OPERA Cloud Hotel ID of this hotel to confirm the post' + (env ? ' to ' + env.host : '')}>Hotel code ({props.hotelId})</span>
@@ -140,7 +140,7 @@ export default function RemoveKeywordsTab(props: { hotelId: string; active: bool
               <tr>
                 <th>V5 profile</th>
                 <th>OPERA Cloud profile</th>
-                <th>Stamp</th>
+                <th>V5 ID keyword</th>
                 <th>Status</th>
                 <th>Problem</th>
               </tr>

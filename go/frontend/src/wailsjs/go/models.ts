@@ -903,24 +903,6 @@ export namespace ui {
 	        this.v5Codes = source["v5Codes"];
 	    }
 	}
-	export class NewCodes {
-	    codes: string[];
-	    defaulted: string[];
-	    file: string;
-	    unresolved: string[];
-	
-	    static createFrom(source: any = {}) {
-	        return new NewCodes(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.codes = source["codes"];
-	        this.defaulted = source["defaulted"];
-	        this.file = source["file"];
-	        this.unresolved = source["unresolved"];
-	    }
-	}
 	export class NotSentLine {
 	    line: number;
 	    reason: string;

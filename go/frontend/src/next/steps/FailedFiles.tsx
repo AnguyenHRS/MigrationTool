@@ -54,10 +54,9 @@ export default function FailedFiles(props: { folder: string; onRestored: () => v
 
   return (
     <section className="n-card" aria-label="Failed files">
-      <h2>Post failed files again</h2>
+      <h2>Move failed files back</h2>
       <p className="n-dim">
-        Fix the cause first (the mapping, or the record in OPERA Cloud), then move the files back. A record already in OPERA Cloud is not created again: the post sends only its
-        failed or unfinished steps, after reading OPERA Cloud. UPDATE files are in OPERA Cloud already: only their update is left, and their newer version is sent as an update again. Pending files wait for something (a block, a profile, the business date); a later post finishes them where they are.
+        Fix the cause first (the mapping, or the record in OPERA Cloud), then move the files back. The next post sends only what is missing; nothing is created twice.
       </p>
       {files === undefined && !err && <p className="n-dim">Reading the Failed, UPDATE and Pending folders…</p>}
       {files?.length === 0 && <p>No XML file in the Failed, UPDATE or Pending folder.</p>}
@@ -69,7 +68,7 @@ export default function FailedFiles(props: { folder: string; onRestored: () => v
                 <th />
                 <th>File</th>
                 <th>Folder</th>
-                <th>Why (open steps in the job store)</th>
+                <th>Why (open steps)</th>
               </tr>
             </thead>
             <tbody>
@@ -88,7 +87,7 @@ export default function FailedFiles(props: { folder: string; onRestored: () => v
         </div>
       )}
       <div className="n-row">
-        <button type="button" className="n-btn primary" disabled={busy || picked.size === 0} onClick={restore} title="Move the ticked files from Failed, UPDATE or Pending back into the export folder">
+        <button type="button" className="n-btn primary" disabled={busy || picked.size === 0} onClick={restore} title={busy ? 'Moving…' : picked.size === 0 ? 'Tick the files to move first' : 'Move the ticked files from Failed, UPDATE or Pending back into the export folder'}>
           Move back to the folder ({picked.size})
         </button>
         <button type="button" className="n-btn" onClick={props.onClose}>

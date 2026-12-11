@@ -111,12 +111,14 @@ export default function Verify(props: {
       disabled={!!busy}
       onClick={() => doFix(f)}
       title={
-        f === 'read'
-          ? 'Read the reservations and the availability from OPERA Cloud again (read-only, GETs only), then check'
+        busy
+          ? `Wait: ${busy}`
+          : f === 'read'
+          ? 'Read the reservations and the availability from OPERA Cloud again (read-only), then check'
           : f === 'post'
             ? 'Step 5: post the records not sent yet'
             : f === 'open'
-              ? 'The steps not done in the job store and what clears each one'
+              ? 'The steps not done yet and what clears each one'
               : 'See each record or night behind this check'
       }
     >

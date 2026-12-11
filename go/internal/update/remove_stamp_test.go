@@ -286,7 +286,7 @@ func TestStampRemovalNeedsSetting(t *testing.T) {
 
 // TestUpdateList: the actions in tab order; a name finds its action, an unknown one nothing.
 func TestUpdateList(t *testing.T) {
-	if len(List()) == 0 || List()[0].Name() != "remove-stamp" || List()[0].Title() != "Remove keywords" || List()[0].Input().File {
+	if len(List()) == 0 || List()[0].Name() != "remove-stamp" || List()[0].Title() != "Remove V5 ID keywords" || List()[0].Input().File {
 		t.Errorf("list = %v", Names())
 	}
 	if a, ok := Lookup("remove-stamp"); !ok || a.Name() != "remove-stamp" {

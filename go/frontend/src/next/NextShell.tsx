@@ -35,8 +35,7 @@ import './next.css'
 
 interface Page {
   title: string
-  text: string
-  help: string
+  text: string // one short line: the step's or tab's hover text
 }
 
 // View is the hotel-level place: Home (hotel cards), Add hotel, one hotel's screens, or the open
@@ -44,67 +43,27 @@ interface Page {
 type View = 'home' | 'add' | 'hotel' | 'credentials'
 
 const steps: Page[] = [
-  {
-    title: 'Connect to OPERA Cloud',
-    text: 'Check that the tool can reach the hotel in OPERA Cloud. Nothing is sent yet.',
-    help: 'Test the link to the hotel in OPERA Cloud. The green UAT badge means you are on the test system; production shows a red badge. More options holds the posting settings (cashier, payment methods, transaction code, day-use rate), the card-number switch (behind the day code) and the old tool database. Hover a button to see what it does.',
-  },
-  {
-    title: 'Check the V5 files',
-    text: 'Read the V5 export and list what would stop a record.',
-    help: 'The check runs by itself when the step opens: the files alone first, then with the mapping and the OPERA Cloud lists (read-only). It sorts each file (Ready, Failed, Ignore, Update). Needs attention says what to fix first; one button moves the Failed, Ignore and Update files out and checks again. Options holds Include subfolders, Post all files, Update changed records and Check without OPERA Cloud; Details every file, every problem with ✦ Explain and the log. A clean check opens the first half of the Post gate.',
-  },
-  {
-    title: 'Map the codes',
-    text: 'Pick the OPERA Cloud code for each V5 code.',
-    help: 'The step lists the V5 codes of the export that still need an OPERA Cloud code: open a list, pick the codes, save. When the step opens and no mapping check holds for the files and the mapping as they are, a pop-up asks Start or Ignore (read-only, with Load the lists from OPERA Cloud first); after Ignore or a save, Check the mapping starts it. A check without an error stays while nothing changes, and Review opens. More tools holds Excel for the hotel to fill, every mapping file (by V5 code, by cloud code, pairs) and the AI suggestions. Check the files again afterwards.',
-  },
-  {
-    title: 'Review the dry run',
-    text: 'See exactly what will be sent and what will be left out.',
-    help: 'The dry run runs by itself after a clean Check, with the post options on the card (check-in, shares, cancellations, AR accounts): one line says what will be sent and what will not, and each option shows how many records it touches. Changing Cancel reservations or Combine shares asks for the dry run again with one button. Needs attention lists the problems with their fix first; Details holds the counts per kind, every problem, the records not sent and why, the log and ✦ Troubleshoot run. Nothing reaches OPERA Cloud yet. A clean dry run opens the second half of the Post gate; changing the files, the mapping or the settings closes it again.',
-  },
-  {
-    title: 'Post to OPERA Cloud',
-    text: 'Send the records to OPERA Cloud.',
-    help: 'Posting cannot be undone. Check the optional operations once more, each with the number of records from the dry run (check-in and AR accounts can still be changed; cancellations and shares need the dry run again). Type the number of records (1 the first time), check the record in OPERA Cloud, then post more. Records go in the order of the dry run; each file counts as one record, with its own steps. Pause holds the next records; Stop lets the records being sent finish and starts nothing new. After a post one line says what was sent, what failed and what is still to post, and the files are sorted; the number of records then offers all the rest, with no new Check or Review as long as no file is added or changed and the mapping and settings stay the same. Needs attention lists each error with its fix. Details holds the counts per kind, the Pending list (what failed or waits for a later run; the warnings with Show warnings), the run files and ✦ AI causes (an error report).',
-  },
-  {
-    title: 'Verify the migration',
-    text: 'Check that OPERA Cloud holds what V5 holds, then mark the migration complete.',
-    help: 'Four checks decide whether the migration is complete: every future reservation of the V5 extract is posted; every V5 booking is found in the extract file (needs the Room Type report); OPERA Cloud availability matches V5 on every room type and night; and OPERA Cloud was read after the last post and after the extract was taken. The files are the ones chosen in Reservation tracking and Availability balance. Records left out on purpose (Ignore, superseded messages, shares of 3+ legs, not sent by choice) are listed apart with their reason and do not block. The check runs by itself when the step opens (no cloud call); Read OPERA Cloud again only reads OPERA Cloud and is offered first when the read is older than the last post or the extract. Mark migration complete appears once every check passes and needs the hotel code typed; a later post keeps the mark and asks to verify again.',
-  },
+  { title: 'Connect to OPERA Cloud', text: 'Check that the tool reaches the hotel in OPERA Cloud. Nothing is sent.' },
+  { title: 'Check the V5 files', text: 'Read the V5 export and list what would stop a record. Nothing is sent.' },
+  { title: 'Map the codes', text: 'Pick the OPERA Cloud code for each V5 code of the export.' },
+  { title: 'Review the dry run', text: 'See what will be sent and what will be left out. Nothing is sent yet.' },
+  { title: 'Post to OPERA Cloud', text: 'Send the records to OPERA Cloud. Posting cannot be undone.' },
+  { title: 'Verify the migration', text: 'Check that OPERA Cloud holds what V5 holds, then mark the migration complete.' },
 ]
 // The sub tabs of Reservation tracking (user, 2026-11-25).
 type TrackSub = 'future' | 'shares' | 'inhouse'
 const trackSubs: { id: TrackSub; label: string; title: string }[] = [
   { id: 'future', label: 'Future reservations', title: 'Every V5 future reservation followed into OPERA Cloud' },
-  { id: 'shares', label: 'Shares reservation', title: 'Each V5 share, its main leg and the legs joined to it' },
+  { id: 'shares', label: 'Shared reservations', title: 'Each V5 share, its main leg and the legs joined to it' },
   { id: 'inhouse', label: 'In-house reservations', title: 'Every V5 in-house guest followed until in house in OPERA Cloud' },
 ]
 const stepLabels = ['Connect', 'Check files', 'Map codes', 'Review', 'Post', 'Verify']
 
 const tabs: Record<Exclude<HotelTab, 'migration'>, Page> = {
-  tracking: {
-    title: 'Reservation tracking',
-    text: 'Follow every V5 reservation into OPERA Cloud.',
-    help: 'Three tabs: Future reservations, Shares reservation and In-house reservations. In-house reservations: choose the V5 in-house extract (RESERVATION_GENERAL_VIEW with RESV_STATUS CHECKED IN, .csv or .xlsx; the guest columns are not read); each guest is followed until in house in OPERA Cloud in the V5 room with its share joined, and Refresh from OPERA Cloud there reads the in-house list and the business date (read-only). Future reservations: choose the V5 future reservations extract (.xlsx or .csv; the guest columns are not read); Availability balance and Verify use the same file. The comparison with the job store and the last read-back of OPERA Cloud runs by itself when the file is chosen, offline. Read back again reads OPERA Cloud for the arrival dates of the extract (read-only) and saves it. Each reservation that needs attention says what to do and links to the step that does it: this screen never changes OPERA Cloud. An older extract shows what V5 added, changed and cancelled since; those changes reach OPERA Cloud through a new OXI export.',
-  },
-  availability: {
-    title: 'Availability balance',
-    text: 'Compare availability per room type and night between V5 and OPERA Cloud.',
-    help: 'Choose the V5 availability report saved as delimited data (detail_avail*.txt). The comparison with the last read of OPERA Cloud availability runs by itself, offline. Refresh from OPERA Cloud reads the business date and the rooms available per room type from OPERA Cloud (read-only) and saves it. V5 room types go through the room type mapping. OPERA Cloud counts overbooking, so a different overbooking setup shows as a difference. Add the V5 future reservations extract to see why each night differs: hotel causes first (rooms, out of order, overbooking, blocks), then each reservation under its first problem; what is left is Cause not defined. The Room Type and Room Status reports and the V5 block files add the hotel causes. Read the reservations back in Reservation tracking first. This screen never changes OPERA Cloud.',
-  },
-  settings: {
-    title: 'Setting',
-    text: 'The hotel settings that have no other screen.',
-    help: 'Every setting of the hotel (settings.json) that has no other screen, grouped, with its description on hover: post operations, share test switches, cards, codes, profiles, time, run and V5 reports. The OPERA Cloud postings, card numbers and child ages stay on Step 1 Connect. A switch saves at once; other values open with Edit; Default removes the key so the default applies. A value the tool would refuse is not saved. This tab never calls OPERA Cloud.',
-  },
-  post: {
-    title: 'Post migration',
-    text: 'Ledgers, out of order rooms and room status from the V5 CSV exports.',
-    help: 'Each utility checks its V5 CSV export by itself when it is chosen (read-only), then posts the lines ready after the hotel code is typed on the card, and reads back every line. Errors are grouped with the fix first; Dry run, every line and the log are under Details. A line already in OPERA Cloud is never sent again. Ledger lines whose reservation or AR account is not in OPERA Cloud yet wait: check them again after the main post, and only the ones ready then are posted. Check against V5 report compares with the printed V5 report (the ledgers, PDF) or the Room Status report saved as delimited data (room status and OO/OS, .txt, taken as printed on the business date). It only reads.',
-  },
+  tracking: { title: 'Reservation tracking', text: 'Follow every V5 reservation into OPERA Cloud. Only reads OPERA Cloud.' },
+  availability: { title: 'Availability balance', text: 'Compare availability per room type and night between V5 and OPERA Cloud. Only reads OPERA Cloud.' },
+  settings: { title: 'Settings', text: 'The hotel settings that have no other screen.' },
+  post: { title: 'Post migration', text: 'Ledgers, out of order rooms, room status and updates to OPERA Cloud after the main post.' },
 }
 
 export default function NextShell() {
@@ -359,15 +318,15 @@ export default function NextShell() {
   const toStep = (i: number) => {
     if (!blocked(i)) setStep(i)
   }
-  // Each step's help is the hover text of its step button (user, 2026-11-09: no help column).
-  const bar: Step[] = stepLabels.map((label, i) => ({ label, note: notes[i], done: done[i], help: steps[i].help }))
+  // Each step's hover text is one short line; the screen's own ⓘ explains the step (UI review 2026-12-11).
+  const bar: Step[] = stepLabels.map((label, i) => ({ label, note: notes[i], done: done[i], help: steps[i].text }))
   const tabLabel = hotelTabs.find((t) => t.id === tab)!.label
   const tabHelp: Record<HotelTab, string> = {
-    migration: 'The guided migration in six steps. Hover a step to see what it does.',
-    tracking: tabs.tracking.help,
-    availability: tabs.availability.help,
-    post: tabs.post.help,
-    settings: tabs.settings.help,
+    migration: 'The guided migration in six steps.',
+    tracking: tabs.tracking.text,
+    availability: tabs.availability.text,
+    post: tabs.post.text,
+    settings: tabs.settings.text,
   }
 
   return (
@@ -379,8 +338,9 @@ export default function NextShell() {
               V5
             </div>
             <div>
-              <div className="n-title">OPERA V5 to OPERA Cloud migration</div>
-              <div className="n-sub">{view === 'hotel' && hotel ? 'Hotel ' + hotel.key : 'Hotels'}</div>
+              {/* The app's one name is V5OC (user, 2026-12-11); the line under it says what it does. */}
+              <div className="n-title">V5OC</div>
+              <div className="n-sub">{'OPERA V5 to OPERA Cloud migration · ' + (view === 'hotel' && hotel ? 'Hotel ' + hotel.key : 'Hotels')}</div>
             </div>
           </div>
           <div className="n-actions">

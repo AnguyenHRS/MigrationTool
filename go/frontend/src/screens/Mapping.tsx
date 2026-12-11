@@ -4,7 +4,6 @@ import { mapping, ui } from '../wailsjs/go/models'
 import { Field, Splitter, useStoredSize } from '../components'
 import ExportCodes, { ExportCode } from './ExportCodes'
 import ResetMapping from './ResetMapping'
-import AddNewCodes from './AddNewCodes'
 import ExcelImport from './ExcelImport'
 import TemplateFiles from './TemplateFiles'
 import MappingByV5 from './MappingByV5'
@@ -36,9 +35,7 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
   const listRef = useRef<HTMLDivElement>(null)
   const [listMax, setListMax] = useState<number>()
   const [copyName, setCopyName] = useState('')
-  const [subfolders, setSubfolders] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
-  const [addOpen, setAddOpen] = useState(false)
   const [importPath, setImportPath] = useState('')
   const [templateOpen, setTemplateOpen] = useState(false)
   const [hotel, setHotel] = useState('hotel')
@@ -118,7 +115,7 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
     setBusy(true)
     let problem = ''
     try {
-      const r = await App.ExportCodes(props.folder, subfolders)
+      const r = await App.ExportCodes(props.folder, false)
       const files = output<Record<string, ExportCode[]>>(r)
       if (r.exitCode !== 0 || !files) problem = 'Reading the XML files failed: ' + (failure(r) || r.log.join(' '))
       else setExported({ folder: props.folder, files })
@@ -129,6 +126,21 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
     return problem
   }
   const fileCodes = exported && name ? (exported.files[name] ?? []) : undefined
+  // The export's V5 codes are read when More tools opens and when Step 2's folder changes (user,
+  // 2026-12-11: no Load V5 codes dialog; Step 3's lists map the export's codes, More tools keeps
+  // the marks, the export list and the Excel template's codes).
+  useEffect(() => {
+    if (!props.folder) return
+    // An export folder without XML files is normal (before an export, after a post): a note, not an error.
+    loadExport().then((problem) =>
+      setMsg(
+        !problem ? undefined
+        : /no \.xml or \.csv files/.test(problem) ? { kind: '', text: 'The export folder of Step 2 has no XML files: the export codes are not marked.' }
+        : { kind: 'err', text: problem },
+      ),
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.folder])
   // The simple view saved a mapping file: show it here too. An unsaved draft is kept.
   useEffect(() => {
     if (!props.version) return
@@ -255,34 +267,14 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
     })
   }
 
-  // afterAdd reloads the list and the open file when new export codes were added to it.
-  const afterAdd = async (added: ui.NewCodes[]) => {
-    setAddOpen(false)
-    setFiles(await App.MappingFiles())
-    await loadExport() // the added codes resolve now: refresh the marks
-    if (name && added.some((f) => f.file === name)) {
-      const d = await App.ReadMapping(name)
-      setDoc(d)
-      setDraft(structuredClone(d.doc))
-    }
-    const n = added.reduce((s, f) => s + f.codes.length, 0)
-    props.onSaved?.()
-    setMsg({
-      kind: 'ok',
-      text: n
-        ? `${n} V5 codes mapped as the same code in ${added.length} file${added.length === 1 ? '' : 's'}: ${added.map((f) => f.file.replace(/\.json$/, '') + ' (' + f.codes.length + ')').join(', ')}.`
-        : 'No new codes.',
-    })
-  }
-
   // createTemplate writes the mapping files (and the loaded export's codes) into an Excel template.
   const createTemplate = async (names: string[]) => {
     setTemplateOpen(false)
     try {
-      const path = await App.SaveFile('Create mapping template', `oxi2ohip-mapping-${hotel}-${new Date().toISOString().slice(0, 10)}.xlsm`)
+      const path = await App.SaveFile('Create mapping template', `V5OC-mapping-${hotel}-${new Date().toISOString().slice(0, 10)}.xlsm`)
       if (!path) return
       setBusy(true)
-      const written = await App.CreateMappingTemplate(path, names, exported?.folder ?? '', subfolders)
+      const written = await App.CreateMappingTemplate(path, names, exported?.folder ?? '', false)
       setMsg({
         kind: 'ok',
         text:
@@ -376,14 +368,6 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
         </div>
       )}
       <div className="row" style={{ marginBottom: 12 }}>
-        <button
-          className="b primary"
-          onClick={() => setAddOpen(true)}
-          disabled={busy}
-          title="read the V5 codes of an export's XML files: mark what needs mapping, and optionally map the new ones as is"
-        >
-          <span className="tag v5">V5</span> Load V5 codes from export…
-        </button>
         {busy && (
           <span className="sub" style={{ margin: 0 }}>
             working…
@@ -391,28 +375,11 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
         )}
         {exported && (
           <span className="sub" style={{ margin: 0 }}>
-            export loaded: <span className="mono">{exported.folder}</span>
+            V5 codes read from the export folder of Step 2: <span className="mono">{exported.folder}</span>
           </span>
         )}
       </div>
 
-      {addOpen && (
-        <AddNewCodes
-          subfolders={subfolders}
-          setSubfolders={setSubfolders}
-          folder={props.folder}
-          folderText={props.folderText}
-          folderError={props.folderError}
-          setFolder={props.setFolder}
-          readOnly={shared}
-          // The dialog's read (with its own Include subfolders) stays in More tools: Step 3 keeps
-          // its top-level read and is not reloaded (decisions.md 2026-11-24).
-          onLoad={loadExport}
-          unsaved={dirty ? name : ''}
-          onClose={() => setAddOpen(false)}
-          onDone={afterAdd}
-        />
-      )}
       {templateOpen && <TemplateFiles files={files} exportFolder={exported?.folder ?? ''} onClose={() => setTemplateOpen(false)} onCreate={createTemplate} />}
       {importPath && (
         <ExcelImport path={importPath} readOnly={shared} unsaved={dirty ? name : ''} onClose={() => setImportPath('')} onDone={afterImport} />
@@ -475,11 +442,11 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
                 .filter(Boolean)
                 .join(', ')
               const why =
-                (missing > 0 ? `; ${missing} OPERA Cloud codes of this file are not in the OPERA Cloud list (validation errors)` : '') +
+                (missing > 0 ? `; ${missing} OPERA Cloud codes of this file are not in the OPERA Cloud codes (Check errors)` : '') +
                 (!n
                   ? ''
                   : n.unresolved > 0
-                    ? `; ${n.unresolved} V5 codes of the export go nowhere (validation errors)`
+                    ? `; ${n.unresolved} V5 codes of the export have no OPERA Cloud code (Check errors)`
                     : n.unlisted > 0
                       ? `; ${n.unlisted} V5 codes of the export are not in this file (they pass only by the default value or because the file is disabled)`
                       : n.used
