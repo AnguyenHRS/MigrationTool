@@ -610,6 +610,15 @@ func (p *blockPoster) gridStep(ctx context.Context, blockID string, body *transf
 // rateCheck reads the block's Rates grid over the nights of want and lists the nights whose
 // rates differ (nil when want is empty: no read).
 func (p *blockPoster) rateCheck(ctx context.Context, blockID string, want map[string]map[string][4]*float64) ([]string, error) {
+	held, err := p.heldRates(ctx, blockID, want)
+	if err != nil {
+		return nil, err
+	}
+	return rateDiff(want, held), nil
+}
+
+// heldRates reads the block's Rates grid over the nights of want (nil when want is empty: no read).
+func (p *blockPoster) heldRates(ctx context.Context, blockID string, want map[string]map[string][4]*float64) (map[string]map[string]ohip.BlockRate, error) {
 	if len(want) == 0 {
 		return nil, nil
 	}
@@ -621,11 +630,7 @@ func (p *blockPoster) rateCheck(ctx context.Context, blockID string, want map[st
 		}
 	}
 	from, n := gridSpan(nights)
-	held, err := p.opt.Cloud.BlockRates(ctx, blockID, from, n)
-	if err != nil {
-		return nil, err
-	}
-	return rateDiff(want, held), nil
+	return p.opt.Cloud.BlockRates(ctx, blockID, from, n)
 }
 
 // rateDiff lists the nights whose sent rates the block does not hold (to the cent). A rate not
@@ -638,6 +643,24 @@ func rateDiff(want map[string]map[string][4]*float64, held map[string]map[string
 			for i, w := range want[rt][n] {
 				if w != nil && math.Abs(h[i]-*w) >= 0.005 {
 					out = append(out, fmt.Sprintf("%s %s %d-person rate: %v, grid %v", n, rt, i+1, h[i], *w))
+				}
+			}
+		}
+	}
+	return out
+}
+
+// rateNightsDiffering is rateDiff by night: room type -> nights whose sent rates differ.
+func rateNightsDiffering(want map[string]map[string][4]*float64, held map[string]map[string]ohip.BlockRate) map[string]map[string]bool {
+	out := map[string]map[string]bool{}
+	for rt, ns := range want {
+		for n, rates := range ns {
+			for i, w := range rates {
+				if w != nil && math.Abs(held[rt][n][i]-*w) >= 0.005 {
+					if out[rt] == nil {
+						out[rt] = map[string]bool{}
+					}
+					out[rt][n] = true
 				}
 			}
 		}

@@ -286,6 +286,30 @@ func (p *BlockUpdatePlan) AddedGrid() []BlockGridRoomType {
 	return gridWithin(p.Grid, from, addDays(from, n))
 }
 
+// RatesOnly is the RATES group of grid on the given nights (room type -> night), without the
+// rooms: the putBlockAllocation that gives a block its V5 rates back after a shift (phase 59l,
+// decisions.md 2026-12-11; UAT 168370 DEF and 168372 INQ: accepted, rooms unchanged).
+func RatesOnly(grid []BlockGridRoomType, nights map[string]map[string]bool) []BlockGridRoomType {
+	var out []BlockGridRoomType
+	for _, rt := range grid {
+		for _, gd := range rt.AllocationGridDates {
+			if gd.Allocation != gridRatesAllocation {
+				continue
+			}
+			g := BlockGridDates{Allocation: gridRatesAllocation}
+			for _, n := range gd.RoomAllocationInfo {
+				if nights[rt.RoomType][n.Start] {
+					g.RoomAllocationInfo = append(g.RoomAllocationInfo, n)
+				}
+			}
+			if len(g.RoomAllocationInfo) > 0 {
+				out = append(out, BlockGridRoomType{RoomType: rt.RoomType, AllocationGridDates: []BlockGridDates{g}})
+			}
+		}
+	}
+	return out
+}
+
 // gridWithin keeps the grid nights from start (inclusive) to end (exclusive).
 func gridWithin(grid []BlockGridRoomType, start, end string) []BlockGridRoomType {
 	var out []BlockGridRoomType

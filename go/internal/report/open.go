@@ -40,7 +40,7 @@ const (
 // the other entities.
 var kindOrder = []string{"Block link", "Share join", "Room routing", "Check-in", "Cancel", "Reinstate", "Block cancel", "Routing",
 	"Fixed charges", "AR account", "Keywords", "Preferences", "Negotiated rates", "Commission",
-	"Relationship", "Block grid", "Block status", "Update", "Create",
+	"Relationship", "Block grid", "Block rates", "Block status", "Update", "Create",
 	"Rate schedules", "Deposit", "Ledger posting", "Remove keyword", "Room status", "Out of order"}
 
 var stepKind = map[string]string{
@@ -60,6 +60,7 @@ var stepKind = map[string]string{
 	store.StepProfileRouting:    "Profile routing",
 	store.StepRelationships:     "Relationship",
 	store.StepBlockGrid:         "Block grid",
+	store.StepBlockRates:        "Block rates",
 	store.StepBlockStatus:       "Block status",
 	store.StepBlockCancel:       "Block cancel",
 	store.StepUpdate:            "Update",

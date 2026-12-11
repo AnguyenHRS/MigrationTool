@@ -35,6 +35,8 @@ type blockUpdateFake struct {
 	actual       []string
 	refuseLength bool
 	gridReads    int
+	// keepRates: the shift keeps the rates (phase 59l; OPERA sets them to 0, UAT 2026-12-11).
+	keepRates bool
 }
 
 func (b *blockUpdateFake) setBlock(id string, item transform.BlockItem) {
@@ -129,7 +131,8 @@ func (f *fakeCloud) changeLength(id, body string, it transform.BlockLengthItem) 
 	return nil
 }
 
-// ShiftBlock moves the dates and the grid, like OPERA's shift (same length).
+// ShiftBlock moves the dates and the grid, like OPERA's shift (same length), and sets every rate
+// of the block to 0 (UAT 168370 DEF, 168372 INQ: decisions.md 2026-12-11).
 func (f *fakeCloud) ShiftBlock(_ context.Context, id string, body []byte) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -158,6 +161,17 @@ func (f *fakeCloud) ShiftBlock(_ context.Context, id string, body []byte) error 
 		}
 		f.grids[id][rt] = moved
 	}
+	if f.blkUpd.keepRates {
+		for rt, g := range f.rates[id] {
+			moved := map[string]ohip.BlockRate{}
+			for n, r := range g {
+				moved[shift(n)] = r
+			}
+			f.rates[id][rt] = moved
+		}
+		return nil
+	}
+	delete(f.rates, id) // read as 0 on every night
 	return nil
 }
 
@@ -243,16 +257,30 @@ func TestPostBlockUpdated(t *testing.T) {
 	}
 }
 
-// TestPostBlockShifted: the V5 start moved by two days: putBlockShift moves the block (and
-// its grid), then the header; the grid matches the moved V5 grid, so none is sent.
+// shifted2 moves the test block's start and grid two days later (2026-06-15..17).
+func shifted2(s string) string {
+	s = strings.Replace(s, "<startTime>2026-06-13</startTime>", "<startTime>2026-06-15</startTime>", 1)
+	s = strings.Replace(s, "<mfInventoryDate>2026-06-14</mfInventoryDate>", "<mfInventoryDate>2026-06-16</mfInventoryDate>", 1)
+	return strings.Replace(s, "<mfInventoryDate>2026-06-13</mfInventoryDate>", "<mfInventoryDate>2026-06-15</mfInventoryDate>", 1)
+}
+
+// ratesOnlyBody is the putBlockAllocation of phase 59l for the shifted test block: RATES only.
+func ratesOnlyBody(id string) string {
+	night := func(d string) string {
+		return `{"end":"` + d + `","inventory":{"forceOverbook":false},"rate":{"onePerson":253.0,"twoPerson":278.0},"start":"` + d + `"}`
+	}
+	return `{"criteria":{"allocationRoomTypes":[{"allocationGridDates":[{"allocation":"RATES","roomAllocationInfo":[` + night("2026-06-15") + "," + night("2026-06-16") +
+		`]}],"roomType":"SUAK"}],"blockId":{"id":"` + id + `","idContext":"OPERA","type":"Block"},"genericRoomType":false,"hotelId":"AJM"}}`
+}
+
+// TestPostBlockShifted: acceptance check of phase 59l (decisions.md 2026-12-11). The V5 start
+// moved by two days on a DEF block, past its start status: putBlockShift moves the block and
+// its rooms but sets its rates to 0 (as OPERA on UAT), so the V5 rates of its nights are sent
+// once with the RATES group only (no rooms, no ACTUAL), then read back; a re-post sends nothing.
 func TestPostBlockShifted(t *testing.T) {
-	ctx, _, cloud, opt, id := blockUpdateRun(t)
+	ctx, st, cloud, opt, id := blockUpdateRun(t)
 	grids := len(cloud.gridBodies)
-	v2 := blockEdit(t, func(s string) string {
-		s = strings.Replace(s, "<startTime>2026-06-13</startTime>", "<startTime>2026-06-15</startTime>", 1)
-		s = strings.Replace(s, "<mfInventoryDate>2026-06-14</mfInventoryDate>", "<mfInventoryDate>2026-06-16</mfInventoryDate>", 1)
-		return strings.Replace(s, "<mfInventoryDate>2026-06-13</mfInventoryDate>", "<mfInventoryDate>2026-06-15</mfInventoryDate>", 1)
-	})
+	v2 := blockEdit(t, shifted2)
 	res, err := Post(ctx, []string{v2}, opt)
 	if err != nil {
 		t.Fatal(err)
@@ -263,8 +291,103 @@ func TestPostBlockShifted(t *testing.T) {
 	if !strings.Contains(cloud.blkUpd.shifts[0], `"overrideEventsProcessingWarnings":false`) || cloud.blkUpd.start[id] != "2026-06-15" || cloud.blkUpd.end[id] != "2026-06-17" {
 		t.Errorf("shift %s dates %s..%s", cloud.blkUpd.shifts[0], cloud.blkUpd.start[id], cloud.blkUpd.end[id])
 	}
-	if len(cloud.gridBodies) != grids {
-		t.Errorf("grid sent after the shift: %v", cloud.gridBodies[grids:])
+	sent := newBodies(cloud, grids)
+	if len(sent) != 1 || sent[0] != ratesOnlyBody(id) {
+		t.Errorf("grid bodies %v\nwant %s", sent, ratesOnlyBody(id))
+	}
+	if r := cloud.rates[id]["SUAK"]; r["2026-06-15"] != (ohip.BlockRate{253, 278}) || r["2026-06-16"] != (ohip.BlockRate{253, 278}) || cloud.grids[id]["SUAK"]["2026-06-15"] != 3 {
+		t.Errorf("rates %v grid %v", cloud.rates[id], cloud.grids[id])
+	}
+	if len(cloud.blkUpd.actual) != 0 || hasProblem(res.Problems, "set the grid in OPERA Cloud") {
+		t.Errorf("actual %v problems %+v", cloud.blkUpd.actual, res.Problems)
+	}
+	if j, ok, _ := st.Get(ctx, store.EntityBlock, "TST130626X", store.StepBlockRates); !ok || j.Status != store.Done || j.DstID != id {
+		t.Errorf("rates job %+v", j)
+	}
+	if res, _ = Post(ctx, []string{v2}, opt); res.Blocks.Skipped != 1 || len(cloud.gridBodies) != grids+1 || len(cloud.blkUpd.shifts) != 1 {
+		t.Errorf("re-post %+v grids %d shifts %d", res.Blocks, len(cloud.gridBodies)-grids, len(cloud.blkUpd.shifts))
+	}
+}
+
+// TestPostBlockShiftRatesKept: a shift that keeps the rates (not what OPERA does, 2026-12-11)
+// sends no rates call: only the nights whose rates differ are sent.
+func TestPostBlockShiftRatesKept(t *testing.T) {
+	ctx, _, cloud, opt, _ := blockUpdateRun(t)
+	cloud.blkUpd.keepRates = true
+	grids := len(cloud.gridBodies)
+	res, err := Post(ctx, []string{blockEdit(t, shifted2)}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Blocks.Updated != 1 || len(cloud.blkUpd.shifts) != 1 || len(cloud.gridBodies) != grids {
+		t.Errorf("counts %+v shifts %d grid bodies %v %v", res.Blocks, len(cloud.blkUpd.shifts), newBodies(cloud, grids), errorsOf(res.Problems))
+	}
+}
+
+// TestPostBlockShiftRatesRefused: OPERA refuses the rates sent again after the shift: a warning
+// names the block and OPERA's message, the grid step's warning lists the rates, the rest of the
+// update is sent, and the rates job stays failed. The next post of the same file (user,
+// 2026-12-11: retried as a refused length change) reopens the update and sends the rates without
+// a new shift; the one after sends nothing.
+func TestPostBlockShiftRatesRefused(t *testing.T) {
+	ctx, st, cloud, opt, id := blockUpdateRun(t)
+	grids := len(cloud.gridBodies)
+	cloud.gridErr = func(n int) (error, bool) {
+		if n == grids+1 {
+			return &ohip.HTTPError{Op: "putBlockAllocation", Status: 400, Detail: "rates refused"}, false
+		}
+		return nil, false
+	}
+	v2 := blockEdit(t, func(s string) string { return renamed(shifted2(s)) })
+	res, err := Post(ctx, []string{v2}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Blocks.Updated != 1 || cloud.blkUpd.start[id] != "2026-06-15" || len(cloud.gridBodies) != grids+1 ||
+		!hasProblem(res.Problems, "block TST130626X ("+id+"): OPERA Cloud set the rates to 0 when it shifted the block and refused the V5 rates sent again: putBlockAllocation: HTTP 400") ||
+		!hasProblem(res.Problems, "set the grid in OPERA Cloud (2026-06-15 SUAK 1-person rate: 0, grid 253") {
+		t.Fatalf("counts %+v start %s grids %d problems %+v", res.Blocks, cloud.blkUpd.start[id], len(cloud.gridBodies)-grids, res.Problems)
+	}
+	if len(cloud.blkUpd.puts) != 1 || !strings.Contains(cloud.blkUpd.puts[0], `"blockName":"Test Group B"`) {
+		t.Errorf("header puts %v", cloud.blkUpd.puts)
+	}
+	if j, ok, _ := st.Get(ctx, store.EntityBlock, "TST130626X", store.StepBlockRates); !ok || j.Status != store.Failed || !strings.Contains(j.LastError, "rates refused") {
+		t.Fatalf("rates job %+v", j)
+	}
+	cloud.gridErr = nil
+	res, err = Post(ctx, []string{v2}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent := newBodies(cloud, grids+1)
+	if res.Blocks.Updated != 1 || len(cloud.blkUpd.shifts) != 1 || len(sent) != 1 || sent[0] != ratesOnlyBody(id) ||
+		!hasProblem(res.Problems, "the V5 rates were not sent again after the shift") {
+		t.Fatalf("second post %+v shifts %d grid bodies %v problems %+v", res.Blocks, len(cloud.blkUpd.shifts), sent, res.Problems)
+	}
+	if j, _, _ := st.Get(ctx, store.EntityBlock, "TST130626X", store.StepBlockRates); j.Status != store.Done || j.DstID != id {
+		t.Errorf("rates job after the retry %+v", j)
+	}
+	if res, _ = Post(ctx, []string{v2}, opt); res.Blocks.Skipped != 1 || len(cloud.gridBodies) != grids+2 {
+		t.Errorf("third post %+v grids %d", res.Blocks, len(cloud.gridBodies)-grids)
+	}
+}
+
+// TestPostBlockShiftedStartStatus: in its start status (INQ) the shifted block gets the whole V5
+// grid from the grid step (19e), rates included, and no separate rates call.
+func TestPostBlockShiftedStartStatus(t *testing.T) {
+	ctx, _, cloud, opt, id := blockUpdateRun(t)
+	cloud.blockStatus[id] = "INQ"
+	grids := len(cloud.gridBodies)
+	res, err := Post(ctx, []string{blockEdit(t, shifted2)}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent := newBodies(cloud, grids)
+	if res.Blocks.Updated != 1 || len(sent) != 1 || !strings.Contains(sent[0], `"allocation":"INITIAL"`) || !strings.Contains(sent[0], `"allocation":"RATES"`) {
+		t.Fatalf("counts %+v grid bodies %v %v", res.Blocks, sent, errorsOf(res.Problems))
+	}
+	if r := cloud.rates[id]["SUAK"]; r["2026-06-15"] != (ohip.BlockRate{253, 278}) || r["2026-06-16"] != (ohip.BlockRate{253, 278}) {
+		t.Errorf("rates %v", cloud.rates[id])
 	}
 }
 
@@ -497,6 +620,10 @@ func TestPlanBlockUpdate(t *testing.T) {
 	// Phase 59j: and what it does with the length.
 	if !hasPlanProblem(p, "the length (putBlock timeSpan; a shorter block first gets 0 rooms on the nights it loses") {
 		t.Errorf("no block length warning: %+v", p.Problems)
+	}
+	// Phase 59l: and that a shift is followed by the rates past the start status.
+	if !hasPlanProblem(p, "the shift (putBlockShift; OPERA sets the block's rates to 0, so past the start status the V5 rates of its nights are sent again, putBlockAllocation RATES only)") {
+		t.Errorf("no block rates warning: %+v", p.Problems)
 	}
 }
 

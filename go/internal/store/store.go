@@ -116,6 +116,10 @@ const (
 	// moved to that status with putBlockStatus (phase 59g); DstID = cloud block ID, Label = the
 	// cancelled export's OXI label, so an older active export is not sent over it.
 	StepBlockCancel = "blockCancel"
+	// StepBlockRates: a block's V5 rates sent again after a shift past its start status (phase
+	// 59l: OPERA's putBlockShift sets them to 0); DstID = cloud block ID. Failed while OPERA
+	// refuses them, so the next post's version check reopens the block update and sends them.
+	StepBlockRates = "blockRates"
 	// StepCheckIn: an in-house reservation checked in (post-phase checkIn), its room assigned
 	// first when it had none; DstID = cloud reservation ID.
 	StepCheckIn = "checkIn"
