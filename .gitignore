@@ -1,6 +1,7 @@
 # secrets and local state
 .env
 .env.*
+probe.env
 !.env.example
 *.db
 *.db-journal
