@@ -30,7 +30,7 @@ const tone: Record<PostingField['status'], string> = { ok: 'var(--ok)', notInClo
 // phase 16c). The hotel's "deposit forward" method keeps migrated money traceable. The Check of
 // each utility tells whether OPERA Cloud has them, and lists the ones it has.
 // check is the last `settings check` (Step 1 runs it with the connection); onSaved runs it
-// again after a save. The card-number switch is on the Settings tab (CardNumbers below).
+// again after a save. The card-number switch is on the Settings tab (next/settings/CardNumbers.tsx).
 export function Postings(props: { check?: Result; checkErr?: string; checking?: boolean; onSaved: () => void }) {
   const [saved, setSaved] = useState<ui.PostingSettings>()
   const [draft, setDraft] = useState<{ cashier: string; method: string; code: string; dueOut: string; defaultPm: string; lang: string; stamp: string }>()
@@ -174,70 +174,6 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
         <button className="b" onClick={() => void sharerPMSID(!saved?.sharerOwnPMSID)} disabled={!saved || !!draft}>
           {saved?.sharerOwnPMSID ? 'Turn off' : 'Turn on'}
         </button>
-      </div>
-    </div>
-  )
-}
-
-// CardNumbers is the card-number switch of the Settings tab (user, 2026-12-11: moved from Step 1
-// Connect). Switching on asks for the day code; switching off needs none. Saved at once.
-export function CardNumbers() {
-  const [on, setOn] = useState<boolean>()
-  // dayCode is the code box; undefined = the box is closed.
-  const [dayCode, setDayCode] = useState<string>()
-  const [msg, setMsg] = useState<{ kind: string; text: string }>()
-  useEffect(() => {
-    App.PostingSettings()
-      .then((s) => setOn(!!s.postCardNumbers))
-      .catch((e) => setMsg({ kind: 'err', text: errorText(e) }))
-  }, [])
-  const cards = async (v: boolean) => {
-    try {
-      const s = await App.SetPostCardNumbers(v, v ? (dayCode ?? '') : '')
-      setOn(!!s.postCardNumbers)
-      setDayCode(undefined)
-      setMsg({ kind: 'ok', text: v ? 'Card numbers from the export will be posted.' : 'Card numbers are off.' })
-    } catch (e) {
-      setMsg({ kind: 'err', text: errorText(e) })
-    }
-  }
-  const help =
-    "A card without a token is posted with its number from the export. On a UAT host the industry test number of the card type is sent instead, never a guest's card. The number is never written to files or logs. Turning it on asks for the day code."
-  return (
-    <div className="n-setrow">
-      <div className="n-setlabel" title={help + ' (postCardNumbers)'}>
-        Card numbers from the export <Info text={help} />
-      </div>
-      <div className="n-setvalue">
-        {dayCode === undefined ? (
-          <span>{on === undefined ? '…' : on ? 'On' : 'Off'}</span>
-        ) : (
-          <label>
-            Day code{' '}
-            <input className="mono" type="password" inputMode="numeric" autoComplete="off" value={dayCode} title="The day code that turns card numbers on" onChange={(e) => setDayCode(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void cards(true)} style={{ width: 90 }} />
-          </label>
-        )}
-        {msg && <div className={'n-msg ' + msg.kind}>{msg.text}</div>}
-      </div>
-      <div className="n-row n-setbtns">
-        {on ? (
-          <button type="button" className="n-btn" onClick={() => void cards(false)}>
-            Turn off
-          </button>
-        ) : dayCode === undefined ? (
-          <button type="button" className="n-btn" onClick={() => setDayCode('')} disabled={on === undefined} title="Asks for the day code">
-            Turn on
-          </button>
-        ) : (
-          <>
-            <button type="button" className="n-btn primary" onClick={() => void cards(true)} disabled={!dayCode.trim()} title={dayCode.trim() ? 'Turn card numbers on' : 'Type the day code first'}>
-              Confirm
-            </button>
-            <button type="button" className="n-btn" onClick={() => setDayCode(undefined)}>
-              Cancel
-            </button>
-          </>
-        )}
       </div>
     </div>
   )

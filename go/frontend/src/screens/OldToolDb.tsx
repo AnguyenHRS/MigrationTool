@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { App, errorText, failure, output, Result } from '../api'
-import { Info } from '../components'
 
 interface Counts {
   conflicts: number
@@ -18,6 +17,10 @@ interface Report {
   profiles: Counts
   reservations: Counts
 }
+
+// oldToolHelp is the hover text of the card (Settings tab), which gives the box and the title.
+export const oldToolHelp =
+  "Share what is already migrated with the old tool's data.db, so no profile or reservation is created twice in OPERA Cloud. Only V5 and OPERA Cloud IDs, statuses and confirmation numbers are shared; the old file's XML content and call bodies (card data) are never read. Blocks are not shared (the old tool keys them by number). Close the old tool first."
 
 // OldToolDb shares migration state with the old tool's data.db (decisions.md 2026-10-24):
 // import takes over what the old tool already created, so nothing is created twice; export
@@ -51,11 +54,7 @@ export default function OldToolDb() {
   const rep = done ? output<Report>(done.r) : undefined
 
   return (
-    <div className="panel">
-      <h3 style={{ marginTop: 0 }}>
-        Old tool database
-        <Info text="Share what is already migrated with the old tool's data.db, so no profile or reservation is created twice in OPERA Cloud. Only V5 and OPERA Cloud IDs, statuses and confirmation numbers are shared; the old file's XML content and call bodies (card data) are never read. Blocks are not shared (the old tool keys them by number). Close the old tool first." />
-      </h3>
+    <div className="n-old">
       <div className="row">
         <button
           className="b"

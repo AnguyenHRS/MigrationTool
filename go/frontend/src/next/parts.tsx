@@ -265,6 +265,9 @@ export function useStored(key: string, def: boolean): [boolean, (v: boolean) => 
 // again, or fills the window (⛶; Esc or the button goes back) (user, 2026-11-09). Open or
 // minimized is kept per part on this computer, unless the screen keeps it (open and onToggle,
 // phase 20p: parts under a Details that start closed and open from a link).
+// desc is one line under the title, the header is then clickable over its whole width; keep hides
+// the closed content instead of removing it, so an open edit or a running import is not lost;
+// noFull leaves the full-screen button out (the Settings cards, user 2026-12-12).
 export function Part(props: {
   id: string
   title: React.ReactNode
@@ -273,6 +276,9 @@ export function Part(props: {
   actions?: React.ReactNode
   open?: boolean
   onToggle?: (open: boolean) => void
+  desc?: string
+  keep?: boolean
+  noFull?: boolean
   children: React.ReactNode
 }) {
   const [stored, setStored] = useStored('n-part:' + props.id, true)
@@ -291,7 +297,7 @@ export function Part(props: {
       <div className="n-part-head">
         <button
           type="button"
-          className="n-part-toggle"
+          className={'n-part-toggle' + (props.desc ? ' wide' : '')}
           aria-expanded={shown}
           disabled={full}
           onClick={() => setOpen(!open)}
@@ -300,25 +306,34 @@ export function Part(props: {
           <span className="n-part-caret" aria-hidden="true">
             {shown ? '▾' : '▸'}
           </span>
-          <h2>{props.title}</h2>
+          {props.desc ? (
+            <span className="n-part-titles">
+              <h2>{props.title}</h2>
+              <span className="n-dim">{props.desc}</span>
+            </span>
+          ) : (
+            <h2>{props.title}</h2>
+          )}
         </button>
         {props.hint && <Hint text={props.hint} />}
         {props.summary && <span className="n-part-sum">{props.summary}</span>}
         <div className="n-row n-part-actions">
           {props.actions}
-          <button
-            type="button"
-            className="n-btn n-part-full"
-            aria-pressed={full}
-            aria-label={full ? 'Leave full screen' : 'Full screen'}
-            title={full ? 'Leave full screen (Esc)' : 'Full screen'}
-            onClick={() => setFull(!full)}
-          >
-            {full ? '✕' : '⛶'}
-          </button>
+          {!props.noFull && (
+            <button
+              type="button"
+              className="n-btn n-part-full"
+              aria-pressed={full}
+              aria-label={full ? 'Leave full screen' : 'Full screen'}
+              title={full ? 'Leave full screen (Esc)' : 'Full screen'}
+              onClick={() => setFull(!full)}
+            >
+              {full ? '✕' : '⛶'}
+            </button>
+          )}
         </div>
       </div>
-      {shown && props.children}
+      {props.keep ? <div hidden={!shown}>{props.children}</div> : shown && props.children}
     </section>
   )
 }
