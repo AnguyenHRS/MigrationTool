@@ -6,7 +6,7 @@ import { SetRow, Switch, type RowMsg } from './SetRow'
 
 export const cardNumbersLabel = 'Card numbers from the export'
 export const cardNumbersHelp =
-  "A card without a token is posted with its number from the export. On a UAT host the industry test number of the card type is sent instead, never a guest's card. The number is never written to files or logs. Turning it on asks for the day code."
+  "On: a card without a token is sent with its card number from the V5 file. On a UAT system a test number is sent instead of a guest's full card number. The full number is never written to files or logs. You need the day code to turn it on."
 
 // on is kept by the screen (undefined until read): it counts the changed settings with it.
 export default function CardNumbers(props: { on?: boolean; onState: (on: boolean) => void; hidden?: boolean }) {
@@ -39,7 +39,7 @@ export default function CardNumbers(props: { on?: boolean; onState: (on: boolean
       {on === undefined ? (
         <span className="n-setval">…</span>
       ) : dayCode === undefined ? (
-        <Switch on={on} label={cardNumbersLabel} title={on ? 'Saved at once' : 'Asks for the day code'} onChange={(v) => (v ? (setMsg(undefined), setDayCode('')) : void cards(false))} />
+        <Switch on={on} label={cardNumbersLabel} title={on ? 'Saved when you click' : 'Asks for the day code'} onChange={(v) => (v ? (setMsg(undefined), setDayCode('')) : void cards(false))} />
       ) : (
         <>
           <label className="n-setcode">

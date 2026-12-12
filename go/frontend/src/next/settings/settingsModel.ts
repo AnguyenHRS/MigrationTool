@@ -55,104 +55,103 @@ export const groups: Group[] = [
     id: 'records',
     section: 'Posting',
     title: 'Records and updates',
-    desc: 'Which records are sent again, and where profiles are created from.',
+    desc: 'What is sent again, and how missing profiles are created.',
     defs: [
-      { key: 'updateChangedRecords', label: 'Update changed records', kind: { type: 'bool' }, help: 'A record already in OPERA Cloud whose export changed is updated from V5; an unchanged one sends nothing. Off: a changed record is not sent.' },
-      { key: 'resendUnchangedRecords', label: 'Resend unchanged records', kind: { type: 'bool' }, help: 'Every record already in OPERA Cloud is sent again from V5, even unchanged: use it once to complete records posted without some data, then switch it off. In-house and checked-out reservations are never re-sent.' },
-      { key: 'createProfileFromReservationXML', label: 'Create profiles from reservation and block files', kind: { type: 'bool' }, help: 'A profile found only inside a reservation or block file is created (or matched) from that copy. Off: the reservation or block waits for the profile\'s own file.' },
+      { key: 'updateChangedRecords', label: 'Update changed records', kind: { type: 'bool', readOnly: 'This is always on.' }, help: 'When a record changed in V5 after it was posted, it is updated in OPERA Cloud. A record that did not change is not sent. Always on in the app.' },
+      { key: 'resendUnchangedRecords', label: 'Resend unchanged records', kind: { type: 'bool' }, help: 'On: records that did not change in V5 are sent again too. Use it once when some data is missing in OPERA Cloud, then turn it off. Reservations that are in house or checked out are never sent again.' },
+      { key: 'createProfileFromReservationXML', label: 'Create profiles from reservation and block files', kind: { type: 'bool' }, help: 'Some profiles are only inside a reservation or block file. On: the tool creates the profile from that file, or uses it if it is already in OPERA Cloud. Off: the reservation or block waits until the profile\'s own file is posted.' },
     ],
   },
   {
     id: 'reservations',
     section: 'Posting',
     title: 'Reservations',
-    desc: 'Cancellations, default codes, discounts and times.',
+    desc: 'Cancellations, default codes, discounts, times and comments.',
     defs: [
-      { key: 'cancellationSync', label: 'Cancel reservations', kind: { type: 'bool' }, help: 'Reservations cancelled in V5 are cancelled in OPERA Cloud, with the mapped reason. Off: a cancelled reservation is an error. A change needs a new dry run.' },
-      { key: 'defaultCancellationReason', under: 'cancellationSync', label: 'Default cancellation reason', kind: { type: 'text', placeholder: 'Not set' }, help: 'The OPERA Cloud reason for a reservation cancelled in V5 without a reason code (warning each). Not set: such a cancellation is an error.' },
-      { key: 'defaultRatePlanCode', label: 'Default rate plan', kind: { type: 'text', placeholder: 'Not set' }, help: 'The OPERA Cloud rate plan for a reservation with no rate code in the export. Not set: it is posted without one (warning).' },
-      { key: 'sendDiscounts', label: 'Send rate discounts', kind: { type: 'bool' }, help: 'A V5 rate discount is sent with its mapped reason, and OPERA Cloud takes it off the V5 amount: use it only when the V5 amount is before the discount. Off: the V5 amount is sent as is, with a warning.' },
-      { key: 'arrivalDepartureToLocalTime', label: 'Arrival and departure times to local time', kind: { type: 'bool' }, help: 'Arrival and departure times are converted to the hotel\'s local time.' },
-      { key: 'hotelTimeZone', label: 'Hotel time zone', kind: { type: 'text', placeholder: 'this computer\'s zone' }, help: 'The hotel time zone (for example Asia/Singapore) used to read V5 times. Not set: this computer\'s zone.' },
+      { key: 'cancellationSync', label: 'Cancel reservations', kind: { type: 'bool' }, help: 'On: reservations cancelled in V5 are also cancelled in OPERA Cloud, with the mapped reason. Off: a cancelled reservation is an error and is not sent. After a change, do the dry run again.' },
+      { key: 'defaultCancellationReason', under: 'cancellationSync', label: 'Default cancellation reason', kind: { type: 'text', placeholder: 'Not set' }, help: 'The OPERA Cloud reason code used when V5 gives no reason for the cancellation. You get a warning for each one. Not set: a cancellation without a reason is an error.' },
+      { key: 'defaultRatePlanCode', label: 'Default rate plan', kind: { type: 'text', placeholder: 'Not set' }, help: 'The OPERA Cloud rate plan used when the V5 reservation has no rate code. Not set: the reservation is sent without a rate plan, with a warning.' },
+      { key: 'sendDiscounts', label: 'Send rate discounts', kind: { type: 'bool' }, help: 'On: the V5 discount is sent, and OPERA Cloud takes it off the V5 rate. Turn it on only when the V5 rate is the price before the discount. Off: the V5 rate is sent without the discount, with a warning.' },
+      { key: 'hotelTimeZone', label: 'Hotel time zone', kind: { type: 'text', placeholder: 'this computer\'s zone' }, help: 'The time zone of the hotel, for example Asia/Singapore. V5 files give times without a time zone, so the tool needs it to read them. Not set: the time zone of this computer.' },
+      { key: 'skipSystemComments', label: 'Skip SYSTEM comments', kind: { type: 'bool' }, help: 'On: reservation comments of type SYSTEM are not sent. V5 writes them for itself, they are not guest notes. Off: they are sent too.' },
+      { key: 'udfStampPrefix', label: 'Text before the V5 ID', kind: { type: 'text', placeholder: 'the hotel ID' }, help: 'Each reservation in OPERA Cloud keeps its V5 numbers: UDFC14 has the V5 reservation ID and UDFC15 the V5 guest profile ID. This text is put in front of them, for example HOTEL1-12345. Not set: the hotel ID.' },
     ],
   },
   {
     id: 'rooms',
     section: 'Posting',
     title: 'Rooms and check-in',
-    desc: 'How in-house guests get their V5 room and are checked in.',
+    desc: 'How in-house guests get their room and are checked in.',
     defs: [
-      { key: 'checkIn', label: 'Room assignment + check-in', kind: { type: 'bool' }, help: 'Reservations arriving on the business date get their V5 room and are checked in. Off: in-house guests stay Reserved in OPERA Cloud.' },
-      { key: 'checkInIgnoreWarnings', under: 'checkIn', label: 'Check in past OPERA Cloud warnings', kind: { type: 'bool' }, help: 'The check-in goes on past OPERA Cloud warnings (for example a Clean, not Inspected, room); each one is reported. Off: a warning stops the check-in.' },
-      { key: 'forceAssignRoom', label: 'Force room assignment', kind: { type: 'bool' }, help: 'Room assignments override OPERA Cloud\'s checks (room status, a room still held, restrictions); each one is reported. For a not-Inspected room the check-in also needs "Check in past OPERA Cloud warnings". Off: such a room fails.' },
-      { key: 'pseudoRoomTypes', label: 'Pseudo room types', kind: { type: 'list', placeholder: 'PM, PF' }, help: 'OPERA Cloud room types that are pseudo rooms (for example PM, the posting master), separated by commas.' },
+      { key: 'checkIn', label: 'Room assignment + check-in', kind: { type: 'bool' }, help: 'On: guests who are in house in V5 get their V5 room and are checked in. Their arrival date in OPERA Cloud must be the business date. Off: they stay as Reserved.' },
+      { key: 'checkInIgnoreWarnings', under: 'checkIn', label: 'Check in even with warnings', kind: { type: 'bool' }, help: 'On: the guest is checked in even when OPERA Cloud gives a warning, for example when the room is Clean but not Inspected. The tool lists each one. Off: a warning stops the check-in.' },
+      { key: 'forceAssignRoom', label: 'Force room assignment', kind: { type: 'bool' }, help: 'On: the guest gets the V5 room even when OPERA Cloud would refuse it, for example when the room is not Inspected or another guest still has it. The tool lists each one. To check in to a room that is not Inspected, also turn on "Check in even with warnings". Off: such a room is not assigned.' },
+      { key: 'pseudoRoomTypes', label: 'Pseudo room types', kind: { type: 'list', placeholder: 'PM, PF' }, help: 'OPERA Cloud room types that are not real rooms, for example PM (posting master). Separate them with commas.' },
     ],
   },
   {
     id: 'shares',
     section: 'Posting',
     title: 'Shares',
-    desc: 'How V5 shared reservations are joined.',
+    desc: 'How shared reservations are joined. The sharer is the guest who joins the main guest.',
     defs: [
-      { key: 'combineShares', label: 'Combine shares', kind: { type: 'bool', readOnly: 'Always on: there is no switch.' }, help: 'V5 shared reservations are joined into one room share once both legs exist. Always on.' },
-      { key: 'shareOverrideInventory', head: 'Test switches', label: 'Override inventory on the joining leg', kind: { type: 'bool' }, help: 'The joining leg is created past the inventory check (the share counts as one room). It does not pass a full block. Off: a room shortfall is an error.' },
-      { key: 'shareAutoBorrow', label: 'Borrow from house on the joining leg', kind: { type: 'bool' }, help: 'The joining leg in a block may borrow a room from the house.' },
-      { key: 'shareWithoutBlock', label: 'Joining leg without its block', kind: { type: 'bool' }, help: 'The joining leg is created without its block and linked to it after the share is joined (warning). The main leg keeps its block.' },
+      { key: 'combineShares', label: 'Combine shares', kind: { type: 'bool', readOnly: 'This is always on.' }, help: 'Reservations that share a room in V5 also share it in OPERA Cloud. They are joined after both are created. Always on.' },
+      { key: 'shareOverrideInventory', head: 'Test switches', label: 'Sharer: ignore room availability', kind: { type: 'bool' }, help: 'On: the sharer\'s reservation is created even when no room is free, because the share needs only one room. It does not help when the block is full. Off: not enough rooms is an error.' },
+      { key: 'shareAutoBorrow', label: 'Sharer: borrow a room from the house', kind: { type: 'bool' }, help: 'On: a sharer in a block may borrow a room from the house. Off: no room is borrowed.' },
+      { key: 'shareWithoutBlock', label: 'Sharer: create without the block', kind: { type: 'bool' }, help: 'On: the sharer\'s reservation is created without its block, with a warning. It is added to the block later, after the share is joined. The main guest keeps the block. Off: the sharer is created in the block.' },
     ],
   },
   {
     id: 'profiles',
     section: 'Profiles and payments',
     title: 'Profiles',
-    desc: 'How profiles are matched and written.',
+    desc: 'How the tool finds profiles that already exist, and how surnames are written.',
     defs: [
-      { key: 'profileMatchFields', label: 'Duplicate search fields', kind: { type: 'matchFields' }, help: 'The fields that must all agree for a V5 profile to match an OPERA Cloud profile instead of creating a new one. Profile type and name are always used.' },
-      { key: 'lastNameAllCapitals', label: 'Surnames in capitals', kind: { type: 'bool' }, help: 'Surnames are sent upper-case.' },
-      { key: 'skipSystemComments', label: 'Skip SYSTEM comments', kind: { type: 'bool' }, help: 'SYSTEM comments of V5 are not migrated.' },
-      { key: 'udfStampPrefix', label: 'UDF stamp prefix', kind: { type: 'text', placeholder: 'the hotel ID' }, help: 'Prefix of the V5 ID stamp in the profile UDFs, written as <prefix>-<id>. Not set: the hotel ID.' },
+      { key: 'profileMatchFields', label: 'Fields to find the same profile', kind: { type: 'matchFields' }, help: 'Before the tool creates a profile, it looks for the same profile in OPERA Cloud. It is the same profile only when all ticked fields are equal. Profile type and name are always checked.' },
+      { key: 'lastNameAllCapitals', label: 'Surnames in capital letters', kind: { type: 'bool' }, help: 'On: surnames are sent in capital letters, for example SMITH. Off: they are sent as written in V5.' },
     ],
   },
   {
     id: 'accounts',
     section: 'Profiles and payments',
     title: 'AR and commission accounts',
-    desc: 'Which accounts are created with the profiles.',
+    desc: 'Which accounts are created together with the profiles.',
     defs: [
-      { key: 'arAccounts', label: 'Create AR accounts', kind: { type: 'bool' }, help: 'The AR account of each profile with a V5 AR number is created right after the profile.' },
-      { key: 'arAccountType', under: 'arAccounts', label: 'AR account type', kind: { type: 'text', placeholder: 'DFT' }, help: 'The OPERA Cloud account type of the AR accounts created from V5. Needed while Create AR accounts is on.' },
-      { key: 'arAddressType', under: 'arAccounts', label: 'AR address type', kind: { type: 'text', placeholder: 'AR ADDRESS' }, help: 'The OPERA Cloud address type the AR accounts point at. Needed while Create AR accounts is on.' },
-      { key: 'addMissingARAddress', under: 'arAccounts', label: 'Add missing AR address', kind: { type: 'bool' }, help: 'A profile with no AR address gets its V5 primary address (or the placeholder below) added, so its AR account can be created. Off: such an AR account is not created.' },
-      { key: 'missingARAddressText', under: 'arAccounts', label: 'Placeholder AR address', kind: { type: 'text', placeholder: 'Update missing AR address' }, help: 'The one-line AR address given to a profile with no address in V5 (each one is reported; complete it in OPERA Cloud). At most 80 characters. Empty: the default text.' },
-      { key: 'commissionBankAccount', label: 'Commission bank account', kind: { type: 'text', placeholder: 'Not set' }, help: 'The hotel\'s OPERA Cloud bank account ID sent with every travel-agent commission account. Not set: commission accounts are not sent (warning).' },
+      { key: 'arAccounts', label: 'Create AR accounts', kind: { type: 'bool' }, help: 'On: when a V5 profile has an AR number, its AR account is created right after the profile. Off: no AR accounts are created.' },
+      { key: 'arAccountType', under: 'arAccounts', label: 'AR account type', kind: { type: 'text', placeholder: 'DFT' }, help: 'The OPERA Cloud account type of the new AR accounts. It must be filled in when "Create AR accounts" is on.' },
+      { key: 'arAddressType', under: 'arAccounts', label: 'AR address type', kind: { type: 'text', placeholder: 'AR ADDRESS' }, help: 'The OPERA Cloud address type that the AR accounts use. It must be filled in when "Create AR accounts" is on.' },
+      { key: 'addMissingARAddress', under: 'arAccounts', label: 'Add missing AR address', kind: { type: 'bool' }, help: 'An AR account needs a profile with an AR address. On: a profile without one gets a copy of its main V5 address, or the text below when V5 has no address. Off: the AR account of such a profile is not created.' },
+      { key: 'missingARAddressText', under: 'arAccounts', label: 'Text when there is no address', kind: { type: 'text', placeholder: 'Update missing AR address' }, help: 'Used as the AR address when the profile has no address in V5. The tool lists each one, so you can enter the real address in OPERA Cloud. At most 80 characters. Empty: the default text is used.' },
+      { key: 'commissionBankAccount', label: 'Commission bank account', kind: { type: 'text', placeholder: 'Not set' }, help: 'The ID of the hotel\'s bank account in OPERA Cloud. It is sent with every travel agent commission account. Not set: commission accounts are not sent, with a warning.' },
     ],
   },
   {
     id: 'cards',
     section: 'Profiles and payments',
     title: 'Cards',
-    desc: 'Whether card numbers from the export are posted, and with which card type.',
+    desc: 'How guest cards are sent.',
     defs: [
-      { key: 'cardBrands', label: 'Card brands of hotel card types', kind: { type: 'brands' }, help: 'The brand of the hotel\'s own V5 card types, for example VAW=VA, used when the number gives no brand. One per line as TYPE=BRAND (VA, MC, AX, JC, DC, DS, CU).' },
-      { key: 'overwriteCardType', label: 'Overwrite card type', kind: { type: 'enum', options: [{ value: null, label: 'Not set (the card\'s brand)' }, ...cardTypes.map((c) => ({ value: c, label: c }))] }, help: 'Every card from the export is sent with this card type (for example ZZ); one warning per card. Not set: the card\'s brand.' },
+      { key: 'cardBrands', label: 'Brands of the hotel\'s card types', kind: { type: 'brands' }, help: 'Tells the tool the brand of the hotel\'s own V5 card types, for example VAW=VA. It is used only when the card number does not show the brand. Write one per line as TYPE=BRAND. The brands are VA, MC, AX, JC, DC, DS and CU.' },
+      { key: 'overwriteCardType', label: 'Use one card type for all cards', kind: { type: 'enum', options: [{ value: null, label: 'Not set (the card\'s brand)' }, ...cardTypes.map((c) => ({ value: c, label: c }))] }, help: 'Every card that is sent with its number from the V5 file gets this card type, for example ZZ. You get a warning for each card. Not set: the card\'s own brand is sent.' },
     ],
   },
   {
     id: 'mapping',
     section: 'Tool',
     title: 'Mapping',
-    desc: 'What happens to a V5 code with no mapping.',
+    desc: 'What to do with a V5 code that has no mapping.',
     defs: [
-      { key: 'useDefaultMappingValue', label: 'Use mapping default values', kind: { type: 'bool' }, help: 'A V5 code with no mapping and not in OPERA Cloud gets the mapping file\'s default value. Off: such a code is an error, never sent empty.' },
+      { key: 'useDefaultMappingValue', label: 'Use the default value of the mapping', kind: { type: 'bool' }, help: 'For a V5 code that has no mapping and does not exist in OPERA Cloud. On: it gets the default value of its mapping file. Off: it is an error.' },
     ],
   },
   {
     id: 'run',
     section: 'Tool',
     title: 'Run',
-    desc: 'How hard the tool works OPERA Cloud during a post.',
+    desc: 'How fast the post runs, and when it pauses.',
     defs: [
-      { key: 'workers', label: 'Files at the same time', kind: { type: 'int', min: 1, max: 16 }, help: 'Files posted at the same time: 1 for careful first runs, 8 for a batch, at most 12. The result does not depend on it.' },
-      { key: 'pauseAfterErrors', label: 'Pause after errors in a row', kind: { type: 'int', min: 0, max: 100 }, help: 'A live post pauses after this many calls in a row that OPERA Cloud does not answer or refuses access to. 0 = never.' },
+      { key: 'workers', label: 'Number of threads', kind: { type: 'int', min: 1, max: 16 }, help: 'How many threads run in parallel. Each thread posts one file at a time. Use 1 for the first careful runs, 8 for a big batch, and never more than 12. The result is the same with any number.' },
+      { key: 'pauseAfterErrors', label: 'Pause after errors in a row', kind: { type: 'int', min: 0, max: 100 }, help: 'The post pauses when this many calls in a row fail because OPERA Cloud does not answer, has a server error or refuses access. 0 = never pause.' },
     ],
   },
 ]
@@ -224,9 +223,16 @@ export function jsonOf(def: Def, text: string): string {
   }
 }
 
-// isChanged: the key is in the settings file with a value other than the default.
-export function isChanged(row?: ui.SettingRow): boolean {
-  return !!row?.set && row.value !== row.default
+// isChanged: the key is in the settings file with a value other than the default. A setting that is
+// always on does not count: the app runs with it on, whatever the file says.
+export function isChanged(def: Def, row?: ui.SettingRow): boolean {
+  return !readOnly(def) && !!row?.set && row.value !== row.default
+}
+
+// readOnly is why a switch cannot be changed here ('' when it can): the app always has it on
+// (decisions.md 2026-11-18).
+export function readOnly(def: Def): string {
+  return (def.kind.type === 'bool' && def.kind.readOnly) || ''
 }
 
 // matchesText: every word of the search is somewhere in the texts; an empty search matches all.

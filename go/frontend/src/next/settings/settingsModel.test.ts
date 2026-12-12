@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { draftOf, groups, isChanged, jsonOf, matches, matchesText, parse, shown } from './settingsModel.ts'
+import { draftOf, groups, isChanged, jsonOf, matches, matchesText, parse, readOnly, shown } from './settingsModel.ts'
 
 const defs = groups.flatMap((g) => g.defs)
 const def = (key: string) => defs.find((d) => d.key === key)!
@@ -60,10 +60,19 @@ test('shown: a value not set, a list, a switch', () => {
 
 test('changed: set and not the default', () => {
   const row = { key: 'workers', default: '4', value: '8', set: true }
-  assert.equal(isChanged(row), true)
-  assert.equal(isChanged({ ...row, value: '4' }), false)
-  assert.equal(isChanged({ ...row, set: false }), false)
-  assert.equal(isChanged(undefined), false)
+  const d = def('workers')
+  assert.equal(isChanged(d, row), true)
+  assert.equal(isChanged(d, { ...row, value: '4' }), false)
+  assert.equal(isChanged(d, { ...row, set: false }), false)
+  assert.equal(isChanged(d, undefined), false)
+})
+
+test('always on in the app: never changed, whatever the file says', () => {
+  for (const key of ['updateChangedRecords', 'combineShares']) {
+    assert.ok(readOnly(def(key)), key)
+    assert.equal(isChanged(def(key), { key, default: 'false', value: 'true', set: true }), false, key)
+  }
+  assert.equal(readOnly(def('checkIn')), '')
 })
 
 test('search: label, help, key, choice and card title, every word', () => {

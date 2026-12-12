@@ -17,6 +17,7 @@ import (
 // refuses them.
 // combineShares is shown but read-only: always on in the app (decisions.md 2026-11-18).
 // extractIdColumn is set only with Match by on Reservation tracking (user, 2026-12-11: one place).
+// arrivalDepartureToLocalTime is left out: nothing reads it (user, 2026-12-12).
 var generalKeys = []string{
 	"checkIn", "checkInIgnoreWarnings", "forceAssignRoom", "combineShares", "cancellationSync", "sendDiscounts", "arAccounts",
 	"arAccountType", "arAddressType", "addMissingARAddress", "missingARAddressText", "updateChangedRecords", "resendUnchangedRecords", "createProfileFromReservationXML",
@@ -24,7 +25,7 @@ var generalKeys = []string{
 	"cardBrands", "overwriteCardType",
 	"useDefaultMappingValue", "defaultRatePlanCode", "defaultCancellationReason", "pseudoRoomTypes", "commissionBankAccount",
 	"profileMatchFields", "lastNameAllCapitals", "skipSystemComments", "udfStampPrefix",
-	"arrivalDepartureToLocalTime", "hotelTimeZone",
+	"hotelTimeZone",
 	"workers", "pauseAfterErrors",
 }
 

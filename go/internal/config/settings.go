@@ -114,9 +114,9 @@ type Settings struct {
 	UDFStampPrefix              *string `json:"udfStampPrefix"` // nil = hotel ID
 	LastNameAllCapitals         bool    `json:"lastNameAllCapitals"`
 	SkipSystemComments          bool    `json:"skipSystemComments"`
-	ArrivalDepartureToLocalTime bool    `json:"arrivalDepartureToLocalTime"`
-	HotelTimeZone               *string `json:"hotelTimeZone"` // IANA name; nil = this machine's zone
-	Workers                     int     `json:"workers"`       // files processed at once
+	ArrivalDepartureToLocalTime bool    `json:"arrivalDepartureToLocalTime"` // not used; kept so a file that has the key loads
+	HotelTimeZone               *string `json:"hotelTimeZone"`               // IANA name; nil = this machine's zone
+	Workers                     int     `json:"workers"`                     // files processed at once
 	// PauseAfterErrors: calls in a row without an answer, or with a 5xx, 401 or 403, that pause a
 	// live post (the outage breaker, phase 32f); 0 = off.
 	PauseAfterErrors int    `json:"pauseAfterErrors"`

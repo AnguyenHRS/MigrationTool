@@ -13,10 +13,10 @@ import OldToolDb, { oldToolHelp } from '../../screens/OldToolDb'
 import { Part, Pill, StepHead } from '../parts'
 import CardNumbers, { cardNumbersHelp, cardNumbersLabel } from './CardNumbers'
 import { SetRow, Switch, type RowMsg } from './SetRow'
-import { draftOf, groups, isChanged, jsonOf, matches, matchesText, matchFields, matchLabels, parse, shown, type Def, type Section } from './settingsModel'
+import { draftOf, groups, isChanged, jsonOf, matches, matchesText, matchFields, matchLabels, parse, readOnly, shown, type Def, type Section } from './settingsModel'
 
 const sections: Section[] = ['Posting', 'Profiles and payments', 'Tool']
-const oldTool = { id: 'oldtool', title: 'Old tool database', desc: "Share what is already migrated with the old tool's data.db." }
+const oldTool = { id: 'oldtool', title: 'Old tool database', desc: 'Share what is already migrated between V5OC and the old tool.' }
 const cardIds = [...groups.map((g) => g.id), oldTool.id]
 
 // The cards left open, kept on this computer as a Part's state is; all closed the first time, so
@@ -51,7 +51,7 @@ function EditBox(props: { def: Def; draft: string; onDraft: (s: string) => void;
         </select>
       )
     case 'brands':
-      return <textarea autoFocus className="mono" rows={4} value={draft} title="One V5 card type per line as TYPE=BRAND, for example VAW=VA" onChange={(e) => onDraft(e.target.value)} onKeyDown={keys} aria-label={def.label} />
+      return <textarea autoFocus className="mono" rows={4} value={draft} title="One card type per line as TYPE=BRAND, for example VAW=VA" onChange={(e) => onDraft(e.target.value)} onKeyDown={keys} aria-label={def.label} />
     case 'matchFields': {
       const on: string[] = (parse(draft) as string[]) ?? []
       return (
@@ -59,7 +59,7 @@ function EditBox(props: { def: Def; draft: string; onDraft: (s: string) => void;
           {matchFields.map((f) => {
             const must = f === 'profileType' || f === 'name'
             return (
-              <label key={f} className="n-check" title={must ? 'Always used: a match never rests on other fields alone' : undefined}>
+              <label key={f} className="n-check" title={must ? 'Always checked' : undefined}>
                 <input
                   type="checkbox"
                   checked={must || on.includes(f)}
@@ -102,7 +102,7 @@ function Line(props: { def: Def; row?: ui.SettingRow; busy: string; hidden: bool
     closed.current = draft !== undefined
   }, [draft])
   const value = parse(row?.value)
-  const ro = def.kind.type === 'bool' ? def.kind.readOnly : undefined
+  const ro = readOnly(def)
   const save = async () => {
     if (draft === undefined) return
     let json: string
@@ -127,7 +127,7 @@ function Line(props: { def: Def; row?: ui.SettingRow; busy: string; hidden: bool
       return (
         <>
           <EditBox def={def} draft={draft} onDraft={setDraft} onSave={() => void save()} onCancel={cancel} />
-          <button type="button" className="n-btn primary" onClick={() => void save()} title="Save; an empty value brings back the default">
+          <button type="button" className="n-btn primary" onClick={() => void save()} title="Saves the value. An empty value brings back the default.">
             Save
           </button>
           <button type="button" className="n-btn" onClick={cancel}>
@@ -146,7 +146,7 @@ function Line(props: { def: Def; row?: ui.SettingRow; busy: string; hidden: bool
           </button>
         )}
         {def.kind.type === 'bool' ? (
-          <Switch on={!!value} label={def.label} word={ro && value ? 'Always on' : undefined} disabled={!!busy || !!ro} title={ro || busy || 'Saved at once'} onChange={(v) => void props.onSave(def.key, JSON.stringify(v), false)} />
+          <Switch on={!!value || !!ro} label={def.label} word={ro ? 'Always on' : undefined} disabled={!!busy || !!ro} title={ro || busy || 'Saved when you click'} onChange={(v) => void props.onSave(def.key, JSON.stringify(v), false)} />
         ) : (
           <button
             type="button"
@@ -164,7 +164,7 @@ function Line(props: { def: Def; row?: ui.SettingRow; busy: string; hidden: bool
     )
   }
   return (
-    <SetRow label={def.label} help={def.help} name={def.key} sub={!!def.under} changed={isChanged(row)} hidden={props.hidden} msg={err ? { kind: 'err', text: err } : props.msg}>
+    <SetRow label={def.label} help={def.help} name={def.key} sub={!!def.under} changed={isChanged(def, row)} hidden={props.hidden} msg={err ? { kind: 'err', text: err } : props.msg}>
       {control()}
     </SetRow>
   )
@@ -228,7 +228,7 @@ export default function SettingsTab(props: { running?: string }) {
   const byKey = new Map((rows ?? []).map((r) => [r.key, r]))
   const cards = groups.map((g) => {
     const hasNumbers = g.id === 'cards'
-    const visible = new Set(g.defs.filter((d) => matches(g, d, search) && (!onlyChanged || isChanged(byKey.get(d.key)))).map((d) => d.key))
+    const visible = new Set(g.defs.filter((d) => matches(g, d, search) && (!onlyChanged || isChanged(d, byKey.get(d.key)))).map((d) => d.key))
     const numbersVisible = hasNumbers && matchesText(search, g.title, cardNumbersLabel, cardNumbersHelp, 'postCardNumbers') && (!onlyChanged || !!cardNumbers)
     return {
       g,
@@ -237,7 +237,7 @@ export default function SettingsTab(props: { running?: string }) {
       numbersVisible,
       count: g.defs.length + (hasNumbers ? 1 : 0),
       found: visible.size + (numbersVisible ? 1 : 0),
-      changed: g.defs.filter((d) => isChanged(byKey.get(d.key))).length + (hasNumbers && cardNumbers ? 1 : 0),
+      changed: g.defs.filter((d) => isChanged(d, byKey.get(d.key))).length + (hasNumbers && cardNumbers ? 1 : 0),
     }
   })
   const oldToolVisible = !onlyChanged && matchesText(search, oldTool.title, oldTool.desc, oldToolHelp)
@@ -245,7 +245,7 @@ export default function SettingsTab(props: { running?: string }) {
   const nothing = !oldToolVisible && cards.every((c) => c.found === 0)
   return (
     <>
-      <StepHead title="Settings" hint="The hotel settings that have no other screen; Migration postings and child ages are on Step 1 Connect. A change applies from the next Check, dry run or post." />
+      <StepHead title="Settings" hint="The settings of this hotel. Migration postings and child ages are on Step 1 Connect. A change is used from the next Check, dry run or post." />
       {loadErr && (
         <div className="n-msg err" role="alert">
           {loadErr}
@@ -254,13 +254,13 @@ export default function SettingsTab(props: { running?: string }) {
       <div className="n-setbar">
         <label>
           Search
-          <input type="search" value={search} title="Shows only the settings whose name or description contains these words" onChange={(e) => filter(e.target.value, onlyChanged)} />
+          <input type="search" value={search} title="Shows only the settings that contain these words" onChange={(e) => filter(e.target.value, onlyChanged)} />
         </label>
         <div className="n-row" role="group" aria-label="Show">
           <button type="button" className={'n-chip' + (onlyChanged ? '' : ' on')} aria-pressed={!onlyChanged} onClick={() => filter(search, false)}>
             All settings
           </button>
-          <button type="button" className={'n-chip' + (onlyChanged ? ' on' : '')} aria-pressed={onlyChanged} title="Only the settings that are not at their default" onClick={() => filter(search, true)}>
+          <button type="button" className={'n-chip' + (onlyChanged ? ' on' : '')} aria-pressed={onlyChanged} title="Shows only the settings that are different from the default" onClick={() => filter(search, true)}>
             Changed ({changed})
           </button>
         </div>

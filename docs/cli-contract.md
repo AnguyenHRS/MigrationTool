@@ -200,7 +200,7 @@ The card is matched on reservationId + last4. A card with no match is not posted
 the export. The file is gitignored and never logged.
 
 ## Settings file
-Non-secret JSON (secrets stay in `.env`). Unknown keys are an error. Desktop app (phase 41c): every key below is shown in the hotel's **Setting** tab with its description on hover, except the keys of Step 1 Connect (`cashierId`, `migrationPaymentMethod`, `migrationTransactionCode`, `dueOutRatePlanCode`, `defaultPaymentMethod`, `defaultLanguage`, `v5IdKeywordType`, `postCardNumbers`, `sharerOwnPMSID` and the child-age keys); `combineShares` is shown read-only. A save is read back with the strict loader first, so a value the commands would refuse is never written; Default removes the key.
+Non-secret JSON (secrets stay in `.env`). Unknown keys are an error. Desktop app (phase 41c): every key below is shown in the hotel's **Setting** tab with its description on hover, except the keys of Step 1 Connect (`cashierId`, `migrationPaymentMethod`, `migrationTransactionCode`, `dueOutRatePlanCode`, `defaultPaymentMethod`, `defaultLanguage`, `v5IdKeywordType`, `postCardNumbers`, `sharerOwnPMSID` and the child-age keys) and `arrivalDepartureToLocalTime` (not used); `combineShares` and `updateChangedRecords` are shown read-only, as always on. A save is read back with the strict loader first, so a value the commands would refuse is never written; Default removes the key.
 
 | Key | Type | Default | Effect |
 | --- | --- | --- | --- |
@@ -234,7 +234,7 @@ Non-secret JSON (secrets stay in `.env`). Unknown keys are an error. Desktop app
 | `udfStampPrefix` | string | hotel ID | Prefix of the UDFC14/UDFC15 stamps (`<prefix>-<id>`) |
 | `lastNameAllCapitals` | bool | false | Upper-case surnames |
 | `skipSystemComments` | bool | true | Drop SYSTEM comments |
-| `arrivalDepartureToLocalTime` | bool | false | Convert arrival/departure times to hotel local time |
+| `arrivalDepartureToLocalTime` | bool | false | Not used: nothing reads it. Accepted so an existing settings file still loads; not shown in the app (decisions.md 2026-12-12) |
 | `hotelTimeZone` | string | none (the machine's time zone) | Hotel time zone (IANA name, e.g. `Asia/Bangkok`) used to read V5 timestamps, which carry no offset (e.g. `createDateTime`) |
 | `workers` | int, 1–16 | 4 | Files processed at the same time in `post` (profiles, then reservations), also the calls at once of `update post` and the online Check's block lookups. Use 1 for careful first runs; the output does not depend on it. Guidance from 32i (decisions.md 2026-11-23): 8 for a batch, at most 12 for a cut-over while watching 429s and unfinished records, never more; lower it if a hotel throttles |
 | `pauseAfterErrors` | int, 0–100 | 5 | Setting tab (phase 32f; 41c). Calls in a row with no answer, a 5xx, 401 or 403 (any other answer, a 429 included, starts the count again) that pause a live post: the app shows "Paused: OPERA Cloud is not answering" with Resume and Stop; the CLI tries `getBusinessDate` every 60 s and stops gracefully after 10 failed tries. 0 = off |

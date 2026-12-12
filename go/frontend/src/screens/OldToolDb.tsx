@@ -20,7 +20,7 @@ interface Report {
 
 // oldToolHelp is the hover text of the card (Settings tab), which gives the box and the title.
 export const oldToolHelp =
-  "Share what is already migrated with the old tool's data.db, so no profile or reservation is created twice in OPERA Cloud. Only V5 and OPERA Cloud IDs, statuses and confirmation numbers are shared; the old file's XML content and call bodies (card data) are never read. Blocks are not shared (the old tool keys them by number). Close the old tool first."
+  "The old tool keeps the list of what it migrated in its file data.db. Import this list, so V5OC does not create the same profiles and reservations again. Export writes V5OC's list into the old file, so the old tool does not create them again. Only IDs, statuses and confirmation numbers are shared, never card data. Blocks are not shared. Close the old tool first."
 
 // OldToolDb shares migration state with the old tool's data.db (decisions.md 2026-10-24):
 // import takes over what the old tool already created, so nothing is created twice; export
@@ -63,7 +63,7 @@ export default function OldToolDb() {
             const p = await pick('Import from the old tool: choose its data.db')
             if (p) go('import', p)
           }}
-          title="take over the profiles and reservations the old tool already created (its file is only read)"
+          title="Reads the profiles and reservations the old tool already created. Its file is not changed."
         >
           Import from old tool…
         </button>
@@ -74,7 +74,7 @@ export default function OldToolDb() {
             const p = await pick('Export to the old tool: choose its data.db')
             if (p) setConfirmExport(p)
           }}
-          title="write V5OC's records into the old tool's data.db (a backup is made first)"
+          title="Writes V5OC's list into the old tool's data.db. A backup is made first."
         >
           Export to old tool…
         </button>
