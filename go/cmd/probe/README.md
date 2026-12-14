@@ -4,8 +4,10 @@
 design doc "OXI probe and Oracle extract source: research and design" (2026-12-12). It has
 four parts:
 
-1. **Oracle extractor** (`probe extract`): a read-only extract of the V5 database. It reads the
-   business date, then the future reservations, in-house reservations and block grid. Results go
+1. **Oracle extractor** (`probe extract`): a read-only extract of the V5 database. It runs
+   `pms_p.initialize` for the hotel, reads the business date, then the future reservations,
+   in-house reservations, block grid and active block count. The future, in-house and block count
+   queries are the hotels' own report SQL (decisions.md 2026-12-14). Results go
    to probe.db and to CSVs with today's names and headers (`Future_Reservation.csv`, `Inhouse.csv`,
    `Blocks_Inventory.csv`), so the migration tool reads them unchanged.
 2. **OXI capture** (`probe listen`, `probe watch`, `probe replay`): OXI messages go into probe.db,
@@ -46,17 +48,20 @@ and errors name the setting, never its value.
 
 | Command | What it does |
 | --- | --- |
-| `probe extract [--kinds future,inhouse,block] [--every 2h]` | Business date, then each extract, into probe.db and CSVs |
+| `probe extract [--kinds future,inhouse,block,blockcount] [--every 2h]` | Session set-up, business date, then each extract, into probe.db and CSVs (the block count has no CSV) |
 | `probe listen` | HTTP listener for OXI. Also runs the folder watch when `PROBE_WATCH_DIR` is set |
 | `probe watch` | Watches the OXI export folder |
 | `probe replay --dir <folder>` | Reads an existing export folder once (old exports and live messages are handled alike) |
 | `probe check [--out <folder>] [--merge 5] [--grid]` | Lists the gaps and writes the resync lists |
 | `probe status` | Messages, records, extracts and gaps as JSON (also `GET /status` on the listener) |
-| `probe sql <businessdate\|future\|inhouse\|block>` | Prints a built-in query, to copy and adapt |
+| `probe sql <businessdate\|future\|inhouse\|block\|blockcount>` | Prints a built-in query, to copy and adapt |
 | `probe inspect [--title Resync] [--depth 12] [--max 3000]` | Look-only Access Bridge tree (Windows) |
 
 ## Safety rules built in
 
+- **Session set-up.** `pms_p.initialize(<reports user>, <password>, <hotel ID>)` runs once on the
+  session before the read-only transaction (the hotel's own set-up; it sets the hotel for the whole
+  session). A failure stops the extract.
 - **Read-only Oracle.** Every query must be one `SELECT` or `WITH` statement. Anything that could
   write (`INSERT`, `UPDATE`, `DELETE`, `MERGE`, DDL, `BEGIN`, `FOR UPDATE`, a second statement) is
   refused before it reaches the database. The queries run in a `SET TRANSACTION READ ONLY`
@@ -102,6 +107,7 @@ later arrival wins.
 | `differs` | Arrival, departure, room type, rate code, block code or status differ | The message is older than the database. Wait for the next event or resync it (in the list) |
 | `not_in_extract` | OXI message, not in the extract (both reservation extracts needed) | Usually cancelled, checked out or outside the window. Listed only |
 | `grid_differs` | Block night differs (only with `--grid`) | Resync the block with pickup counts |
+| `count_differs` | Active blocks in V5 (the hotel's Allotment count) differ from the OXI block records not cancelled and ending on or after the business date | Look at the block gaps; not in the resync list |
 
 Reservations are matched on `CONFIRMATION_NO` = OXI `reservationID` (decisions.md 2026-11-24).
 Numbers at most `--merge` apart share one From–To range, because resending a few extra
@@ -112,8 +118,8 @@ reservations is harmless (the newest message wins).
 | Guess | Where | How to confirm |
 | --- | --- | --- |
 | `BUSINESSDATE` table, `STATE = 'OPEN'` | `businessdate.sql` | DESCRIBE on a V5 test schema, or the hotel's own query in `PROBE_QUERY_DIR` |
-| Status filters of the future and in-house queries | `future.sql`, `inhouse.sql` | The hotel's own SQL (the select lists are proven by today's CSV headers) |
-| `pms_p.initialize(user, password, resort)` is needed and has this signature | `PROBE_ORACLE_INIT=pms_p` | Off by default. Needed only if the views return no rows on a plain connection |
+| The block date filter of the grid query | `block.sql` | The hotel's own grid SQL (the count query is the hotel's) |
+| OXI block status CANCEL stands for the excluded V5 booking statuses | `gap.activeOXIBlocks` | One cancelled block in V5 and in its message |
 | go-ora works with the hotels' Oracle version | `extract/oracle.go` | First run on a V5 test schema |
 | Status pairing RESERVED = RESERVED, INHOUSE = CHECKED IN or DUE OUT, CANCELED = CANCELLED | `gap.statusPairs` | One known record of each |
 | Block grid pairing TO_SELL = numberToBlock, SOLD = mfNumberSold | `gap.gridPairs`, so `--grid` is off by default | One block checked in V5 and in its message |
@@ -125,7 +131,7 @@ reservations is harmless (the newest message wins).
 
 1. How does each hotel produce today's XML: OXI File System method, FTP, or something else? Which interface ID?
 2. Is that interface subscribed to the reservation, block and profile business events, and can it stay on until cutover?
-3. Can the hotels give a read-only Oracle user, and does the existing SQL need `pms_p.initialize`?
+3. Can the hotels give a read-only Oracle user? (`pms_p.initialize` is needed: answered 2026-12-14.)
 4. Is a V5 test property available to test the HTTP comm method and RESULT behaviour safely?
 5. Should probe.db keep masked XML only (built so), or also a clear copy for `postCardNumbers`?
    Today it keeps masked only, so cards are posted from the token file.
@@ -138,5 +144,7 @@ reservations is harmless (the newest message wins).
   does not call. The Oracle driver is the pure-Go `github.com/sijms/go-ora/v2`.
 - 2026-12-12: probe.db and bridge files hold masked XML only. No RESULT messages are sent to OXI
   in version 1.
+- 2026-12-14 (recorded in docs/decisions.md): the hotel's own SQL and `pms_p.initialize` session
+  set-up; in-house = `RESV_STATUS IN ('CHECKED IN', 'DUE OUT')`.
 - 2026-12-12: The Oracle extract runs only single SELECT/WITH statements in a read-only
   transaction. Columns outside the allow-list (guest and payment data) are dropped.

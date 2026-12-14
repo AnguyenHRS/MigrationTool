@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/netip"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,8 +27,10 @@ type Config struct {
 	OracleHost, OracleService, OracleUser string
 	OraclePort                            int
 	OraclePassword                        tool.Secret
-	// OracleInit "pms_p" calls pms_p.initialize(app user, app password, resort) before the
-	// queries [Guess: only needed if the views return no rows on a plain connection].
+	// OracleInit "pms_p" (default) runs pms_p.initialize(app user, app password, hotel ID) once
+	// per session before any query; the V5 views return the hotel's rows only after it (user,
+	// 2026-12-14: the hotels run exec pms_p.initialize(<reports user>, <password>, <hotel ID>)). The hotel ID is
+	// PROBE_RESORT. "none" skips it.
 	OracleInit       string
 	OperaAppUser     string
 	OperaAppPassword tool.Secret
@@ -36,6 +39,10 @@ type Config struct {
 	RowLimit         int           // per query; more rows is an error
 	ExtractDir       string        // CSV output folder
 	ExtractHistory   bool          // also keep a dated copy of each CSV
+	// BlockExclude are the ALLOTMENT$HEADER booking statuses left out of the block count: the
+	// allotments the hotel does not migrate, a per-hotel setting (user 2026-12-14: CXL, LOS, DEN at one hotel; LOS, CITY, MERC, CXLD, REFU,
+	// WAIT at another).
+	BlockExclude []string
 
 	// OXI capture.
 	Listen     string         // host:port of the HTTP listener
@@ -50,7 +57,7 @@ type Config struct {
 // Defaults are used when a key is absent.
 func Defaults() Config {
 	return Config{
-		DB: "probe.db", OraclePort: 1521, QueryTimeout: 5 * time.Minute, RowLimit: 500000,
+		DB: "probe.db", OraclePort: 1521, OracleInit: "pms_p", QueryTimeout: 5 * time.Minute, RowLimit: 500000,
 		ExtractDir: "extracts", ExtractHistory: true, Listen: "127.0.0.1:8099", WatchEvery: 30 * time.Second,
 	}
 }
@@ -146,8 +153,17 @@ func (c *Config) apply(v map[string]string) error {
 			c.Allow = append(c.Allow, p)
 		}
 	}
+	if s := strings.TrimSpace(v["PROBE_BLOCK_EXCLUDE"]); s != "" {
+		for _, part := range strings.Split(s, ",") {
+			part = strings.ToUpper(strings.Trim(strings.TrimSpace(part), "'"))
+			if !statusCode.MatchString(part) {
+				return fmt.Errorf("PROBE_BLOCK_EXCLUDE: %q is not a status code (letters, digits, _ or -)", part)
+			}
+			c.BlockExclude = append(c.BlockExclude, part)
+		}
+	}
 	switch c.OracleInit {
-	case "", "none", "pms_p":
+	case "none", "pms_p":
 	default:
 		return fmt.Errorf("PROBE_ORACLE_INIT: none or pms_p")
 	}
@@ -156,6 +172,10 @@ func (c *Config) apply(v map[string]string) error {
 	}
 	return nil
 }
+
+// statusCode is what a block booking status may hold; the codes go into the count query as
+// literals, so nothing else is accepted.
+var statusCode = regexp.MustCompile(`^[A-Z0-9_-]{1,20}$`)
 
 // OracleReady tells what is missing to connect to Oracle.
 func (c Config) OracleReady() error {

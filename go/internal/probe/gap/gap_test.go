@@ -142,3 +142,22 @@ func TestNoExtract(t *testing.T) {
 		t.Error("want an error without an extract")
 	}
 }
+
+func TestBlockCount(t *testing.T) {
+	db := setup(t)
+	exec(t, db, `INSERT INTO extract_run (id, started_at, finished_at, resort, business_date, kind, row_count) VALUES
+		(1, 'a', 'b', 'HRSSG', '2026-12-11', 'blockcount', 3)`)
+	addRecord(t, db, 1, store.Record{Kind: "block", V5ID: "A", Status: "DEF", Arrival: "2026-12-10", Departure: "2026-12-12"})
+	addRecord(t, db, 2, store.Record{Kind: "block", V5ID: "B", Status: "CANCEL", Arrival: "2026-12-10", Departure: "2026-12-20"})
+	addRecord(t, db, 3, store.Record{Kind: "block", V5ID: "C", Status: "DEF", Arrival: "2026-12-01", Departure: "2026-12-11"})
+	rep, err := Check(context.Background(), db, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.BlockCountV5 != 3 || rep.BlockCountOXI != 1 {
+		t.Errorf("counts V5 %d OXI %d, want 3 and 1", rep.BlockCountV5, rep.BlockCountOXI)
+	}
+	if len(rep.Gaps) != 1 || rep.Gaps[0].Gap != CountDiffers || len(rep.Blocks) != 0 {
+		t.Errorf("gaps %+v blocks %+v", rep.Gaps, rep.Blocks)
+	}
+}
