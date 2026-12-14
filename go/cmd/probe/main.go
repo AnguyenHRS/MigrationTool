@@ -33,12 +33,12 @@ Usage:
   probe listen  [--env probe.env]                 HTTP listener for OXI (and the folder watch when PROBE_WATCH_DIR is set)
   probe watch   [--env probe.env]                 watch the OXI export folder (PROBE_WATCH_DIR) into probe.db
   probe replay  [--env probe.env] --dir <folder>  read an export folder into probe.db once
-  probe extract [--env probe.env] [--kinds future,inhouse,block] [--every 2h]
+  probe extract [--env probe.env] [--kinds future,inhouse,block,blockcount] [--every 2h]
                                                   read-only Oracle extract into probe.db and CSVs
   probe check   [--env probe.env] [--out <folder>] [--merge 5] [--grid]
                                                   compare OXI messages with the latest extract; write the resync list
   probe status  [--env probe.env]                 messages, records, extracts and gaps (JSON)
-  probe sql     <businessdate|future|inhouse|block>   print a built-in query, to copy into PROBE_QUERY_DIR
+  probe sql     <businessdate|future|inhouse|block|blockcount>  print a built-in query, to copy into PROBE_QUERY_DIR
   probe inspect [--title <text>] [--depth 12] [--max 3000]
                                                   look-only Java Access Bridge view of the OPERA client (Windows)
 `
@@ -203,7 +203,7 @@ func runExtract(ctx context.Context, args []string) error {
 	var kinds string
 	var every time.Duration
 	c, _, err := load("extract", args, func(fs *flag.FlagSet) {
-		fs.StringVar(&kinds, "kinds", "future,inhouse,block", "extracts to run")
+		fs.StringVar(&kinds, "kinds", "future,inhouse,block,blockcount", "extracts to run")
 		fs.DurationVar(&every, "every", 0, "run again at this interval (e.g. 2h); 0 runs once")
 	})
 	if err != nil {
@@ -224,7 +224,7 @@ func runExtract(ctx context.Context, args []string) error {
 	}
 	defer src.Close()
 	o := extract.Options{Resort: c.Resort, Kinds: ks, QueryDir: c.QueryDir, OutDir: c.ExtractDir, History: c.ExtractHistory,
-		Timeout: c.QueryTimeout, RowLimit: c.RowLimit, Dialect: dialect}
+		Timeout: c.QueryTimeout, RowLimit: c.RowLimit, Dialect: dialect, BlockExclude: c.BlockExclude}
 	for {
 		bdate, results, err := extract.Run(ctx, src, db, o)
 		if err != nil {
@@ -240,6 +240,8 @@ func runExtract(ctx context.Context, args []string) error {
 				case r.Err != nil:
 					failed++
 					log.Printf("  %s: failed: %v", r.Kind, r.Err)
+				case r.Kind == extract.BlockCount:
+					log.Printf("  %s: %d active blocks", r.Kind, r.Rows)
 				default:
 					log.Printf("  %s: %d rows → %s", r.Kind, r.Rows, r.CSV)
 				}
@@ -292,6 +294,9 @@ func check(ctx context.Context, args []string) error {
 	}
 	log.Printf("check %d (business date %s): %d gaps %v; %d resync ranges, %d blocks to resync",
 		rep.CheckID, rep.BusinessDate, len(rep.Gaps), count, len(rep.Ranges), len(rep.Blocks))
+	if rep.BlockCountV5 >= 0 {
+		log.Printf("  active blocks: %d in V5, %d from OXI", rep.BlockCountV5, rep.BlockCountOXI)
+	}
 	for _, f := range rep.Files {
 		log.Printf("  %s", f)
 	}
@@ -319,7 +324,7 @@ func status(ctx context.Context, args []string) error {
 
 func printSQL(args []string) error {
 	if len(args) != 1 {
-		return errors.New("probe sql <businessdate|future|inhouse|block>")
+		return errors.New("probe sql <businessdate|future|inhouse|block|blockcount>")
 	}
 	q, err := extract.BuiltinSQL(args[0])
 	if err != nil {

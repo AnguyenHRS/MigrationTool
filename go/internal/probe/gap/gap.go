@@ -27,6 +27,7 @@ const (
 	Differs      = "differs"        // a field differs: the message is older than the database, resync it
 	NotInExtract = "not_in_extract" // OXI message, not in the extract: usually cancelled, past or outside the window
 	GridDiffers  = "grid_differs"   // block grid night differs (only with Options.Grid)
+	CountDiffers = "count_differs"  // active blocks in V5 (the hotel's count query) differ from the OXI block records
 )
 
 // Gap is one difference.
@@ -57,6 +58,9 @@ type Report struct {
 	Ranges       [][2]string // From, To
 	Blocks       []Gap       // blocks to resync
 	Files        []string
+	// Active blocks: the hotel's count in V5 (blockcount extract) and the OXI block records
+	// still running on the business date; -1 when there is no blockcount extract.
+	BlockCountV5, BlockCountOXI int
 }
 
 // statusPairs pairs the OXI RoomStay reservationStatusType with the V5 RESV_STATUS values it
@@ -70,9 +74,9 @@ var statusPairs = map[string][]string{
 
 // Check runs the comparison and writes the files.
 func Check(ctx context.Context, db *store.DB, o Options) (Report, error) {
-	var rep Report
+	rep := Report{BlockCountV5: -1, BlockCountOXI: -1}
 	runs := map[string]store.ExtractRun{}
-	for _, k := range []string{"future", "inhouse", "block"} {
+	for _, k := range []string{"future", "inhouse", "block", "blockcount"} {
 		r, err := db.LastGoodExtract(ctx, k)
 		if err != nil {
 			return rep, err
@@ -105,6 +109,18 @@ func Check(ctx context.Context, db *store.DB, o Options) (Report, error) {
 			return rep, err
 		}
 		rep.Gaps = append(rep.Gaps, gs...)
+	}
+	if bc := runs["blockcount"]; bc.ID != 0 {
+		n, err := activeOXIBlocks(ctx, db, bc.BusinessDate)
+		if err != nil {
+			return rep, err
+		}
+		rep.BlockCountV5, rep.BlockCountOXI = bc.Rows, n
+		if n != bc.Rows {
+			rep.Gaps = append(rep.Gaps, Gap{Kind: "block", V5ID: "*", Gap: CountDiffers, Field: "active blocks",
+				XMLValue: strconv.Itoa(n), DBValue: strconv.Itoa(bc.Rows),
+				Reason: "active blocks in V5 (allotment count) differ from the OXI block records ending on or after the business date; the block grid gaps name the missing ones [Guess: OXI status CANCEL = the excluded V5 statuses]"})
+		}
 	}
 	sort.SliceStable(rep.Gaps, func(i, j int) bool {
 		a, b := rep.Gaps[i], rep.Gaps[j]
@@ -324,6 +340,15 @@ func compareBlocks(ctx context.Context, db *store.DB, runID int64, bdate string,
 	return out, nil
 }
 
+// activeOXIBlocks counts the OXI block records not cancelled whose last night is on or after
+// the business date (the block's departure is after it).
+func activeOXIBlocks(ctx context.Context, db *store.DB, bdate string) (int, error) {
+	var n int
+	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM oxi_latest WHERE kind = 'block' AND status <> 'CANCEL'
+		AND (departure = '' OR departure > ?)`, bdate).Scan(&n)
+	return n, err
+}
+
 func blockMessage(ctx context.Context, db *store.DB, id int64) (*oxi.Block, error) {
 	var body []byte
 	if err := db.QueryRowContext(ctx, `SELECT xml_masked FROM oxi_message WHERE id = ?`, id).Scan(&body); err != nil {
@@ -378,7 +403,7 @@ func resyncList(gaps []Gap, mergeGap int) ([][2]string, []Gap) {
 	blockSeen := map[string]bool{}
 	var blocks []Gap
 	for _, g := range gaps {
-		if g.Gap == NotInExtract {
+		if g.Gap == NotInExtract || g.Gap == CountDiffers {
 			continue
 		}
 		if g.Kind == "block" {

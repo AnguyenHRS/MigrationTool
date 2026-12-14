@@ -35,13 +35,14 @@ var builtin embed.FS
 type Kind string
 
 const (
-	Future  Kind = "future"
-	Inhouse Kind = "inhouse"
-	Block   Kind = "block"
+	Future     Kind = "future"
+	Inhouse    Kind = "inhouse"
+	Block      Kind = "block"
+	BlockCount Kind = "blockcount" // active blocks in ALLOTMENT$HEADER (user's count query); no CSV
 )
 
 // Kinds in the order they run.
-var Kinds = []Kind{Future, Inhouse, Block}
+var Kinds = []Kind{Future, Inhouse, Block, BlockCount}
 
 // FileName is the CSV name the migration tool knows each extract by.
 func (k Kind) FileName() string {
@@ -65,10 +66,10 @@ func ParseKinds(s string) ([]Kind, error) {
 	for _, p := range strings.Split(s, ",") {
 		k := Kind(strings.ToLower(strings.TrimSpace(p)))
 		switch k {
-		case Future, Inhouse, Block:
+		case Future, Inhouse, Block, BlockCount:
 			out = append(out, k)
 		default:
-			return nil, fmt.Errorf("unknown extract %q (future, inhouse or block)", p)
+			return nil, fmt.Errorf("unknown extract %q (future, inhouse, block or blockcount)", p)
 		}
 	}
 	return out, nil
@@ -117,7 +118,7 @@ type Dialect struct {
 	ReadOnly string
 	// Date is how the business date is bound (Oracle compares DATE columns with a time.Time).
 	Date func(day time.Time) any
-	// Init, when set, runs before the queries (pms_p.initialize).
+	// Init, when set, runs once on the session before the transaction (pms_p.initialize).
 	Init     string
 	InitArgs []any
 }
@@ -138,6 +139,8 @@ type Options struct {
 	RowLimit int
 	Dialect  Dialect
 	Now      func() time.Time
+	// BlockExclude are the booking statuses the block count leaves out (PROBE_BLOCK_EXCLUDE).
+	BlockExclude []string
 }
 
 // Result of one kind.
@@ -167,6 +170,14 @@ func Run(ctx context.Context, src *sql.DB, db *store.DB, o Options) (string, []R
 		return "", nil, fmt.Errorf("connect: %w", err)
 	}
 	defer conn.Close()
+	// pms_p.initialize sets the hotel for the whole session (user, 2026-12-14), so it runs on
+	// this connection before the read-only transaction starts (SET TRANSACTION must be the
+	// first statement of a transaction).
+	if o.Dialect.Init != "" {
+		if _, err := conn.ExecContext(ctx, o.Dialect.Init, o.Dialect.InitArgs...); err != nil {
+			return "", nil, fmt.Errorf("session context (pms_p.initialize): %w", err)
+		}
+	}
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return "", nil, err
@@ -176,11 +187,6 @@ func Run(ctx context.Context, src *sql.DB, db *store.DB, o Options) (string, []R
 	if o.Dialect.ReadOnly != "" {
 		if _, err := tx.ExecContext(ctx, o.Dialect.ReadOnly); err != nil {
 			return "", nil, fmt.Errorf("read-only transaction: %w", err)
-		}
-	}
-	if o.Dialect.Init != "" {
-		if _, err := tx.ExecContext(ctx, o.Dialect.Init, o.Dialect.InitArgs...); err != nil {
-			return "", nil, fmt.Errorf("resort context (pms_p.initialize): %w", err)
 		}
 	}
 	day, err := businessDate(ctx, tx, o)
@@ -237,6 +243,13 @@ func runKind(ctx context.Context, tx *sql.Tx, db *store.DB, o Options, k Kind, d
 		return res
 	}
 	res.RunID = runID
+	if k == BlockCount {
+		res.Rows, res.Err = count(ctx, tx, o, day)
+		if ferr := finishRun(ctx, db, runID, res); ferr != nil && res.Err == nil {
+			res.Err = ferr
+		}
+		return res
+	}
 	cols, rows, dropped, err := read(ctx, tx, o, k, day)
 	res.Dropped = dropped
 	if err == nil {
@@ -311,6 +324,36 @@ func read(ctx context.Context, tx *sql.Tx, o Options, k Kind, day time.Time) ([]
 	return cols, out, dropped, rows.Err()
 }
 
+// count runs the block count query (one row, one number).
+func count(ctx context.Context, tx *sql.Tx, o Options, day time.Time) (int, error) {
+	q, err := query(o.QueryDir, string(BlockCount))
+	if err != nil {
+		return 0, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, o.Timeout)
+	defer cancel()
+	rows, err := selectRows(ctx, tx, q, o, day)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return 0, err
+		}
+		return 0, errors.New("the block count query returned no row")
+	}
+	var v any
+	if err := rows.Scan(&v); err != nil {
+		return 0, err
+	}
+	n, err := strconv.ParseFloat(text(v), 64)
+	if err != nil || n < 0 || n != float64(int64(n)) {
+		return 0, fmt.Errorf("the block count query returned %q, not a count", text(v))
+	}
+	return int(n), rows.Err()
+}
+
 func missingColumns(have, want []string) []string {
 	set := map[string]bool{}
 	for _, h := range have {
@@ -330,7 +373,11 @@ var bindRe = regexp.MustCompile(`:([A-Za-z_][A-Za-z0-9_]*)`)
 // selectRows checks the query is read-only and binds only the names it uses (Oracle refuses an
 // unused bind).
 func selectRows(ctx context.Context, tx *sql.Tx, q string, o Options, day time.Time) (*sql.Rows, error) {
-	q, err := ReadOnlySQL(q)
+	q, err := expandExclude(q, o.BlockExclude)
+	if err != nil {
+		return nil, err
+	}
+	q, err = ReadOnlySQL(q)
 	if err != nil {
 		return nil, err
 	}
@@ -356,6 +403,31 @@ func selectRows(ctx context.Context, tx *sql.Tx, q string, o Options, day time.T
 		}
 	}
 	return tx.QueryContext(ctx, q, args...)
+}
+
+var (
+	excludeRe  = regexp.MustCompile(`(?i):block_exclude\b`)
+	statusCode = regexp.MustCompile(`^[A-Z0-9_-]{1,20}$`)
+)
+
+// expandExclude writes the hotel's block statuses (PROBE_BLOCK_EXCLUDE) into the query as
+// quoted literals where it says :block_exclude; Oracle cannot bind a list. Only status-code
+// characters are accepted, so nothing else can reach the SQL.
+func expandExclude(q string, codes []string) (string, error) {
+	if !excludeRe.MatchString(stripLiterals(q)) {
+		return q, nil
+	}
+	if len(codes) == 0 {
+		return "", errors.New("PROBE_BLOCK_EXCLUDE is not set: the block statuses to leave out (e.g. CXL,LOS,DEN)")
+	}
+	quoted := make([]string, len(codes))
+	for i, c := range codes {
+		if !statusCode.MatchString(c) {
+			return "", fmt.Errorf("block status %q is not a status code", c)
+		}
+		quoted[i] = "'" + c + "'"
+	}
+	return excludeRe.ReplaceAllString(q, strings.Join(quoted, ", ")), nil
 }
 
 var (

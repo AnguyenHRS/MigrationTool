@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -30,13 +31,14 @@ func fakeV5(t *testing.T) *sql.DB {
 		`CREATE TABLE reservation_general_view (resort TEXT, resv_name_id INTEGER, confirmation_no INTEGER,
 			computed_resv_status TEXT, resv_status TEXT, arrival TEXT, departure TEXT, adults INTEGER, children INTEGER,
 			share_amount REAL, rate_code TEXT, block_code TEXT, room_category_label TEXT, booked_room_category_label TEXT,
-			room TEXT, share_id INTEGER, shared_yn TEXT, guest_name TEXT)`,
+			room TEXT, share_id INTEGER, share_yn TEXT, guest_name TEXT, payment_method TEXT, guest_first_name TEXT,
+			company_name TEXT, travel_agent_name TEXT, group_name TEXT)`,
 		`INSERT INTO reservation_general_view VALUES
-			('HRSSG', 7900001, 8900001, 'RESERVED', 'RESERVED', '2026-12-20', '2026-12-22', 2, 0, 100, 'BAR', NULL, 'SK', 'SK', NULL, NULL, 'N', 'Guest A'),
-			('HRSSG', 7900002, 8900002, 'RESERVED', 'RESERVED', '2026-12-11', '2026-12-12', 1, 0, 80.5, 'BAR', 'GRP1', 'DK', 'DK', NULL, NULL, 'N', 'Guest B'),
-			('HRSSG', 7900003, 8900003, 'DUE OUT', 'CHECKED IN', '2026-12-09', '2026-12-11', 1, 1, 0, 'BAR', NULL, 'SK', 'SK', '101', 55, 'Y', 'Guest C'),
-			('HRSSG', 7900004, 8900004, 'RESERVED', 'RESERVED', '2026-12-01', '2026-12-03', 1, 0, 0, 'BAR', NULL, 'SK', 'SK', NULL, NULL, 'N', 'Old'),
-			('OTHER', 7900005, 8900005, 'RESERVED', 'RESERVED', '2026-12-20', '2026-12-21', 1, 0, 0, 'BAR', NULL, 'SK', 'SK', NULL, NULL, 'N', 'Other hotel')`,
+			('HRSSG', 7900001, 8900001, 'RESERVED', 'RESERVED', '2026-12-20', '2026-12-22', 2, 0, 100, 'BAR', NULL, 'SK', 'SK', NULL, NULL, 'N', 'Guest A', 'CA', 'First', 'Company', NULL, NULL),
+			('HRSSG', 7900002, 8900002, 'RESERVED', 'RESERVED', '2026-12-11', '2026-12-12', 1, 0, 80.5, 'BAR', 'GRP1', 'DK', 'DK', NULL, NULL, 'N', 'Guest B', 'CA', 'First', 'Company', NULL, NULL),
+			('HRSSG', 7900003, 8900003, 'DUE OUT', 'CHECKED IN', '2026-12-09', '2026-12-11', 1, 1, 0, 'BAR', NULL, 'SK', 'SK', '101', 55, 'Y', 'Guest C', 'CA', 'First', 'Company', NULL, NULL),
+			('HRSSG', 7900004, 8900004, 'RESERVED', 'RESERVED', '2026-12-01', '2026-12-03', 1, 0, 0, 'BAR', NULL, 'SK', 'SK', NULL, NULL, 'N', 'Old', 'CA', 'First', 'Company', NULL, NULL),
+			('OTHER', 7900005, 8900005, 'RESERVED', 'RESERVED', '2026-12-20', '2026-12-21', 1, 0, 0, 'BAR', NULL, 'SK', 'SK', NULL, NULL, 'N', 'Other hotel', 'CA', 'First', 'Company', NULL, NULL)`,
 		`CREATE TABLE allotment_detail (allotment_header_id INTEGER, allotment_detail_id INTEGER, resort TEXT,
 			allotment_code TEXT, room_category TEXT, allotment_date TEXT, to_sell INTEGER, sold INTEGER, released INTEGER,
 			balance INTEGER, rate_amount_1 REAL, rate_amount_2 REAL, rate_amount_3 REAL, rate_amount_4 REAL)`,
@@ -44,6 +46,9 @@ func fakeV5(t *testing.T) *sql.DB {
 			(1, 11, 'HRSSG', 'GRP1', 'DK', '2026-12-11', 10, 1, 0, 9, 150, 170, NULL, NULL),
 			(1, 12, 'HRSSG', 'GRP1', 'DK', '2026-12-12', 10, 0, 0, 10, 150, 170, NULL, NULL),
 			(1, 10, 'HRSSG', 'GRP1', 'DK', '2026-12-10', 10, 0, 0, 10, 150, 170, NULL, NULL)`,
+		`CREATE TABLE "allotment$header" (allotment_code TEXT, end_date TEXT, booking_status TEXT)`,
+		`INSERT INTO "allotment$header" VALUES ('GRP1', '2026-12-12', 'DEF'), ('GRP2', '2026-12-20', 'CXL'),
+			('GRP3', '2026-12-20', 'TENT'), ('OLD', '2026-12-01', 'DEF')`,
 	} {
 		if _, err := db.Exec(q); err != nil {
 			t.Fatalf("%s: %v", q, err)
@@ -66,7 +71,7 @@ func openStore(t *testing.T) *store.DB {
 }
 
 func options(out string) Options {
-	return Options{Resort: "HRSSG", Kinds: Kinds, OutDir: out, History: true, Timeout: time.Minute,
+	return Options{Resort: "HRSSG", Kinds: []Kind{Future, Inhouse, Block}, OutDir: out, History: true, Timeout: time.Minute,
 		RowLimit: 1000, Dialect: sqliteDialect(), Now: func() time.Time { return time.Date(2026, 12, 11, 9, 30, 0, 0, time.UTC) }}
 }
 
@@ -79,7 +84,7 @@ func TestRunWritesToolReadableCSVs(t *testing.T) {
 	if bdate != "2026-12-11" {
 		t.Errorf("business date %s, want 2026-12-11", bdate)
 	}
-	want := map[Kind]int{Future: 2, Inhouse: 1, Block: 2}
+	want := map[Kind]int{Future: 3, Inhouse: 1, Block: 2}
 	for _, r := range results {
 		if r.Err != nil {
 			t.Errorf("%s: %v", r.Kind, r.Err)
@@ -109,8 +114,8 @@ func TestRunWritesToolReadableCSVs(t *testing.T) {
 	}
 	var n int
 	db.QueryRow(`SELECT COUNT(*) FROM extract_reservation`).Scan(&n)
-	if n != 3 {
-		t.Errorf("%d reservation rows stored, want 3", n)
+	if n != 4 {
+		t.Errorf("%d reservation rows stored, want 4", n)
 	}
 	db.QueryRow(`SELECT COUNT(*) FROM extract_block_night WHERE allotment_code = 'GRP1' AND allotment_date >= '2026-12-11'`).Scan(&n)
 	if n != 2 {
@@ -153,8 +158,8 @@ func TestQueryDirReplacesBuiltin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bdate != "2026-12-01" || results[0].Rows != 3 {
-		t.Errorf("business date %s rows %d, want 2026-12-01 and 3", bdate, results[0].Rows)
+	if bdate != "2026-12-01" || results[0].Rows != 5 {
+		t.Errorf("business date %s rows %d, want 2026-12-01 and 5", bdate, results[0].Rows)
 	}
 }
 
@@ -162,18 +167,21 @@ func TestQueryDirReplacesBuiltin(t *testing.T) {
 func TestGuestColumnsAreDropped(t *testing.T) {
 	src, db, out, dir := fakeV5(t), openStore(t), t.TempDir(), t.TempDir()
 	os.WriteFile(filepath.Join(dir, "future.sql"), []byte(`SELECT * FROM reservation_general_view WHERE resort = :resort`), 0o644)
+	guest := []string{"GUEST_NAME", "PAYMENT_METHOD", "GUEST_FIRST_NAME", "COMPANY_NAME", "TRAVEL_AGENT_NAME", "GROUP_NAME"}
 	o := options(out)
 	o.QueryDir, o.Kinds = dir, []Kind{Future}
 	_, results, err := Run(context.Background(), src, db, o)
 	if err != nil || results[0].Err != nil {
 		t.Fatal(err, results[0].Err)
 	}
-	if d := results[0].Dropped; len(d) != 1 || d[0] != "GUEST_NAME" {
-		t.Errorf("dropped %v, want [GUEST_NAME]", d)
+	if d := results[0].Dropped; !reflect.DeepEqual(d, guest) {
+		t.Errorf("dropped %v, want %v", d, guest)
 	}
 	b, _ := os.ReadFile(results[0].CSV)
-	if strings.Contains(strings.ToUpper(string(b)), "GUEST") {
-		t.Error("guest data in the CSV")
+	for _, v := range []string{"GUEST", "COMPANY", "FIRST", ",CA,"} {
+		if strings.Contains(strings.ToUpper(string(b)), v) {
+			t.Errorf("guest data %s in the CSV", v)
+		}
 	}
 }
 
@@ -223,7 +231,7 @@ func TestReadOnlySQL(t *testing.T) {
 }
 
 func TestBuiltinQueriesAreReadOnly(t *testing.T) {
-	for _, n := range []string{"businessdate", "future", "inhouse", "block"} {
+	for _, n := range []string{"businessdate", "future", "inhouse", "block", "blockcount"} {
 		q, err := BuiltinSQL(n)
 		if err != nil {
 			t.Fatal(err)
@@ -231,5 +239,63 @@ func TestBuiltinQueriesAreReadOnly(t *testing.T) {
 		if _, err := ReadOnlySQL(q); err != nil {
 			t.Errorf("%s.sql: %v", n, err)
 		}
+	}
+}
+
+// pms_p.initialize sets the hotel for the whole session (user, 2026-12-14): it must run on the
+// same connection as the queries, before them. The stand-in init creates a temporary table
+// that only that session sees.
+func TestInitRunsOnTheQuerySession(t *testing.T) {
+	src, db, out, dir := fakeV5(t), openStore(t), t.TempDir(), t.TempDir()
+	os.WriteFile(filepath.Join(dir, "future.sql"), []byte(`SELECT r.* FROM reservation_general_view r
+		JOIN session_ctx s ON s.hotel = r.resort WHERE r.arrival >= :business_date`), 0o644)
+	o := options(out)
+	o.QueryDir, o.Kinds = dir, []Kind{Future}
+	o.Dialect.Init, o.Dialect.InitArgs = `CREATE TEMP TABLE session_ctx AS SELECT ? AS hotel`, []any{"HRSSG"}
+	_, results, err := Run(context.Background(), src, db, o)
+	if err != nil || results[0].Err != nil {
+		t.Fatal(err, results[0].Err)
+	}
+	if results[0].Rows != 2 {
+		t.Errorf("%d rows, want the 2 HRSSG arrivals", results[0].Rows)
+	}
+	o.Dialect.Init = `SELECT * FROM no_such_procedure`
+	if _, _, err := Run(context.Background(), src, db, o); err == nil || !strings.Contains(err.Error(), "pms_p.initialize") {
+		t.Errorf("a failed init must stop the run, got %v", err)
+	}
+}
+
+func TestBlockCount(t *testing.T) {
+	src, db, out, dir := fakeV5(t), openStore(t), t.TempDir(), t.TempDir()
+	// The built-in query uses Oracle's TRUNC; the stand-in reads the same table without it.
+	os.WriteFile(filepath.Join(dir, "blockcount.sql"), []byte(`SELECT COUNT(*) FROM "allotment$header"
+		WHERE end_date >= :business_date AND booking_status NOT IN (:block_exclude)`), 0o644)
+	o := options(out)
+	o.QueryDir, o.Kinds = dir, []Kind{BlockCount}
+	_, results, err := Run(context.Background(), src, db, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if results[0].Err == nil || !strings.Contains(results[0].Err.Error(), "PROBE_BLOCK_EXCLUDE") {
+		t.Errorf("without the statuses want an error naming PROBE_BLOCK_EXCLUDE, got %v", results[0].Err)
+	}
+	o.BlockExclude = []string{"CXL", "LOS", "DEN"}
+	_, results, err = Run(context.Background(), src, db, o)
+	if err != nil || results[0].Err != nil {
+		t.Fatal(err, results[0].Err)
+	}
+	if results[0].Rows != 2 || results[0].CSV != "" {
+		t.Errorf("count %d csv %q, want 2 (GRP1, GRP3) and no CSV", results[0].Rows, results[0].CSV)
+	}
+	if _, err := expandExclude("SELECT 1 FROM t WHERE s NOT IN (:block_exclude)", []string{"X') OR 1=1 --"}); err == nil {
+		t.Error("a status that is not a code must be refused")
+	}
+	q, _ := BuiltinSQL("blockcount")
+	q, err = expandExclude(q, []string{"LOS", "CITY"})
+	if err != nil || !strings.Contains(q, "NOT IN ('LOS', 'CITY')") {
+		t.Errorf("expanded %q %v", q, err)
+	}
+	if _, err := ReadOnlySQL(q); err != nil {
+		t.Errorf("built-in block count: %v", err)
 	}
 }

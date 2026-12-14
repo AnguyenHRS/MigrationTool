@@ -25,8 +25,8 @@ func OpenOracle(c config.Config) (*sql.DB, Dialect, error) {
 	db.SetConnMaxLifetime(time.Hour)
 	d := Oracle()
 	if c.OracleInit == "pms_p" {
-		// [Guess] the signature pms_p.initialize(user, password, resort), as used in OPERA 5 SQL
-		// scripts; only switched on when the views return no rows without it.
+		// The hotel's own session set-up (user, 2026-12-14):
+		// exec pms_p.initialize('<reports user>', '<password>', '<V5 hotel ID>').
 		d.Init = "BEGIN pms_p.initialize(:1, :2, :3); END;"
 		d.InitArgs = []any{c.OperaAppUser, c.OperaAppPassword.Reveal(), c.Resort}
 	}
