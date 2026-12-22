@@ -267,54 +267,17 @@ func (c *Client) SetBlockAllocation(ctx context.Context, blockID string, body []
 	return nil
 }
 
-// blockAvailabilityMaxNights: one getBlockAvailability read covers at most this many nights
+// blockReadMaxNights: one read of a block's grid (getBlock) covers at most this many nights
 // (a conservative window; longer grids are read in parts).
-const blockAvailabilityMaxNights = 14
-
-// BlockInventory reads the rooms a block still holds per room type and night (YYYY-MM-DD)
-// from arrival for the given nights: getBlockAvailability roomInfo[].inventory. A room type
-// without inventory on a night counts as 0. Used to read the grid back after
-// putBlockAllocation, whose success answer does not prove the grid was stored.
-func (c *Client) BlockInventory(ctx context.Context, blockID string, arrival time.Time, nights int) (map[string]map[string]int, error) {
-	out := map[string]map[string]int{}
-	for done := 0; done < nights; done += blockAvailabilityMaxNights {
-		n := min(blockAvailabilityMaxNights, nights-done)
-		start := openapi_types.Date{Time: arrival.AddDate(0, 0, done)}
-		one, roomTypes := 1, 50
-		var resp struct {
-			BlockAvailability struct {
-				BlockAvailability []struct {
-					StayDate string `json:"stayDate"`
-					RoomInfo []struct {
-						RoomType  string `json:"roomType"`
-						Inventory *int   `json:"inventory"`
-					} `json:"roomInfo"`
-				} `json:"blockAvailability"`
-			} `json:"blockAvailability"`
-		}
-		params := &blk.GetBlockAvailabilityParams{ArrivalDate: &start, Nights: &n, Adults: &one, Rooms: &one, RoomTypeCount: &roomTypes}
-		if err := decode("getBlockAvailability", &resp)(c.blk.GetBlockAvailability(ctx, c.cfg.HotelID, blockID, params)); err != nil {
-			return nil, err
-		}
-		for _, d := range resp.BlockAvailability.BlockAvailability {
-			for _, r := range d.RoomInfo {
-				if out[r.RoomType] == nil {
-					out[r.RoomType] = map[string]int{}
-				}
-				if r.Inventory != nil {
-					out[r.RoomType][d.StayDate[:min(len(d.StayDate), 10)]] = *r.Inventory
-				}
-			}
-		}
-	}
-	return out, nil
-}
+const blockReadMaxNights = 14
 
 // BlockGrid reads the rooms of a block's grids for the given allocation criteria (getBlock
 // roomAllocationCriteria, e.g. "Initial", "Pickup"): criteria -> room type -> night
 // (YYYY-MM-DD) -> rooms, all occupancies summed; a night without a figure is absent. Phase 59j:
 // a shorter block checks the nights it loses for rooms and picked-up reservations (the read of
-// the UAT probes, decisions.md 2026-12-10). 14 nights per call, as the other block reads.
+// the UAT probes, decisions.md 2026-12-10). Phase 61d: "Actual" is the rooms in the block, compared
+// with V5 and read back after putBlockAllocation, whose success answer does not prove that the grid
+// was stored. 14 nights per call, as the other block reads.
 func (c *Client) BlockGrid(ctx context.Context, blockID string, arrival time.Time, nights int, criteria ...string) (map[string]map[string]map[string]int, error) {
 	out := map[string]map[string]map[string]int{}
 	for _, k := range criteria {
@@ -327,8 +290,8 @@ func (c *Client) BlockGrid(ctx context.Context, blockID string, arrival time.Tim
 	for i, k := range criteria {
 		crit[i] = blk.GetBlockParamsRoomAllocationCriteria(k)
 	}
-	for done := 0; done < nights; done += blockAvailabilityMaxNights {
-		n := float32(min(blockAvailabilityMaxNights, nights-done))
+	for done := 0; done < nights; done += blockReadMaxNights {
+		n := float32(min(blockReadMaxNights, nights-done))
 		start := openapi_types.Date{Time: arrival.AddDate(0, 0, done)}
 		var resp struct {
 			Blocks struct {
@@ -400,8 +363,8 @@ type BlockRate [4]float64
 // rates: a putBlockAllocation that drops them still answers 200 (UAT 164413, 164611).
 func (c *Client) BlockRates(ctx context.Context, blockID string, arrival time.Time, nights int) (map[string]map[string]BlockRate, error) {
 	out := map[string]map[string]BlockRate{}
-	for done := 0; done < nights; done += blockAvailabilityMaxNights {
-		n := float32(min(blockAvailabilityMaxNights, nights-done))
+	for done := 0; done < nights; done += blockReadMaxNights {
+		n := float32(min(blockReadMaxNights, nights-done))
 		start := openapi_types.Date{Time: arrival.AddDate(0, 0, done)}
 		var resp struct {
 			Blocks struct {

@@ -526,7 +526,6 @@ func (f *fakeCloud) BlockRates(_ context.Context, id string, arrival time.Time, 
 	return out, nil
 }
 
-// BlockGrid: Initial is the fake's grid, Pickup the reservations picked up (blkUpd.pickup).
 // openActual stores rooms sent as ACTUAL alone (phase 61c); f.mu is held.
 func (f *fakeCloud) openActual(id, roomType, night string, rooms int) {
 	if f.grids[id][roomType] == nil {
@@ -541,6 +540,8 @@ func (f *fakeCloud) openActual(id, roomType, night string, rooms int) {
 	f.grids[id][roomType][night] = rooms
 }
 
+// BlockGrid: Initial is the fake's grid, Pickup the reservations picked up (blkUpd.pickup), Actual
+// the rooms in the block, never fewer than are picked up (UAT 168573, 2026-12-10).
 func (f *fakeCloud) BlockGrid(_ context.Context, id string, arrival time.Time, nights int, criteria ...string) (map[string]map[string]map[string]int, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -558,28 +559,14 @@ func (f *fakeCloud) BlockGrid(_ context.Context, id string, arrival time.Time, n
 					if k == "Initial" && f.blkUpd.initialZero[n+" "+rt] {
 						rooms = 0
 					}
+					if k == "Actual" {
+						rooms = max(rooms, f.blkUpd.pickup[id][rt][n])
+					}
 					if out[k][rt] == nil {
 						out[k][rt] = map[string]int{}
 					}
 					out[k][rt][n] = rooms
 				}
-			}
-		}
-	}
-	return out, nil
-}
-
-func (f *fakeCloud) BlockInventory(_ context.Context, id string, arrival time.Time, nights int) (map[string]map[string]int, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	out := map[string]map[string]int{}
-	for rt, g := range f.grids[id] {
-		for n, rooms := range g {
-			if t, _ := time.Parse(time.DateOnly, n); !t.Before(arrival) && t.Before(arrival.AddDate(0, 0, nights)) {
-				if out[rt] == nil {
-					out[rt] = map[string]int{}
-				}
-				out[rt][n] = rooms
 			}
 		}
 	}

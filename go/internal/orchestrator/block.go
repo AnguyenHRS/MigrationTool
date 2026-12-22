@@ -515,8 +515,7 @@ func (p *blockPoster) gridStep(ctx context.Context, blockID string, body *transf
 	if len(want) == 0 {
 		return done() // every night is before the business date (warning from the transform)
 	}
-	from, nights := gridSpan(want)
-	held, err := p.opt.Cloud.BlockInventory(ctx, blockID, from, nights)
+	held, err := p.roomsInBlock(ctx, blockID, want)
 	if err != nil {
 		p.issue(transform.SeverityError, field, "", "room grid: "+store.Scrub(err.Error())+"; checked on the next run")
 		return outUnfinished
@@ -546,6 +545,7 @@ func (p *blockPoster) gridStep(ctx context.Context, blockID string, body *transf
 		return outFailed
 	}
 
+	from, nights := gridSpan(want)
 	avail, err := p.opt.Cloud.GetAvailability(ctx, from, from.AddDate(0, 0, nights-1))
 	if err != nil {
 		p.issue(transform.SeverityError, field, "", "house availability: "+store.Scrub(err.Error())+"; checked on the next run")
@@ -591,7 +591,7 @@ func (p *blockPoster) gridStep(ctx context.Context, blockID string, body *transf
 	default:
 		return settle(outUnfinished, "room grid: "+err.Error()+"; checked on the next run")
 	}
-	if held, err = p.opt.Cloud.BlockInventory(ctx, blockID, from, nights); err != nil {
+	if held, err = p.roomsInBlock(ctx, blockID, want); err != nil {
 		return settle(outUnfinished, "room grid: "+err.Error()+"; checked on the next run")
 	}
 	if diff := gridDiff(want, held); len(diff) > 0 {
@@ -684,6 +684,29 @@ func gridSpan(rooms map[string]map[string]int) (time.Time, int) {
 	from, _ := time.Parse(time.DateOnly, first)
 	to, _ := time.Parse(time.DateOnly, last)
 	return from, int(to.Sub(from).Hours()/24) + 1
+}
+
+// roomsInBlock reads the rooms the block holds on the nights of want: room type -> night -> rooms.
+// It is the Actual grid, not the rooms left (getBlockAvailability), which a picked-up reservation
+// lowers, and not Initial, which stays 0 on a night opened with ACTUAL alone (phase 61d,
+// decisions.md 2026-12-22, R-23). OPERA Cloud never holds fewer rooms than are picked up (UAT
+// 168573: 0 rooms sent with 1 picked up reads Actual 1), so where want is below the pickup and the
+// block is down to it, the night counts as holding want: the hotel cannot go lower.
+func (p *blockPoster) roomsInBlock(ctx context.Context, blockID string, want map[string]map[string]int) (map[string]map[string]int, error) {
+	from, nights := gridSpan(want)
+	g, err := p.opt.Cloud.BlockGrid(ctx, blockID, from, nights, "Actual", "Pickup")
+	if err != nil {
+		return nil, err
+	}
+	held := g["Actual"]
+	for rt, ns := range want {
+		for n, rooms := range ns {
+			if picked := g["Pickup"][rt][n]; rooms < picked && held[rt][n] == picked {
+				held[rt][n] = rooms
+			}
+		}
+	}
+	return held, nil
 }
 
 // gridDiff lists the room type nights where the block holds other rooms than the grid.

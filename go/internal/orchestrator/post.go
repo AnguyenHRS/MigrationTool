@@ -65,7 +65,6 @@ type Cloud interface {
 	ChangeBlockStatus(ctx context.Context, blockID string, body []byte) error
 	GetAvailability(ctx context.Context, from, to time.Time) (ohip.Availability, error)
 	SetBlockAllocation(ctx context.Context, blockID string, body []byte) error
-	BlockInventory(ctx context.Context, blockID string, arrival time.Time, nights int) (map[string]map[string]int, error)
 	BlockRates(ctx context.Context, blockID string, arrival time.Time, nights int) (map[string]map[string]ohip.BlockRate, error)
 	BlockGrid(ctx context.Context, blockID string, arrival time.Time, nights int, criteria ...string) (map[string]map[string]map[string]int, error)
 	ReadBlock(ctx context.Context, blockID string) (*ohip.BlockRead, error)

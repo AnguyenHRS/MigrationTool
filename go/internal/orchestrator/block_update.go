@@ -178,8 +178,7 @@ func (p *blockPoster) blockUpdater() updateFunc {
 		diff := transform.CheckBlockUpdate(plan, after)
 		if gridSent != nil {
 			rooms := gridSent.GridRooms()
-			from, nights := gridSpan(rooms)
-			held, err := p.opt.Cloud.BlockInventory(ctx, blockID, from, nights)
+			held, err := p.roomsInBlock(ctx, blockID, rooms)
 			if err != nil {
 				return err
 			}
@@ -415,8 +414,7 @@ func (p *blockPoster) gridChanges(ctx context.Context, blockID string, grid *tra
 	if len(want) == 0 {
 		return nil, nil, nil
 	}
-	from, nights := gridSpan(want)
-	held, err := p.opt.Cloud.BlockInventory(ctx, blockID, from, nights)
+	held, err := p.roomsInBlock(ctx, blockID, want)
 	if err != nil {
 		return nil, nil, err
 	}

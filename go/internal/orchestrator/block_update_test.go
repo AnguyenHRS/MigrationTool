@@ -486,7 +486,7 @@ func TestPostBlockRatesPickedUp(t *testing.T) {
 		t.Fatalf("counts %+v grid bodies %v %v", res.Blocks, newBodies(cloud, grids), errorsOf(res.Problems))
 	}
 	if !hasProblem(res.Problems, "block TST130626X ("+id+"): V5 rates sent on nights with reservations picked up (2026-06-14 SUAK: 1); OPERA Cloud keeps the rate of those reservations") ||
-		hasProblem(res.Problems, "2026-06-13 SUAK: 2") {
+		hasProblem(res.Problems, "2026-06-13 SUAK: 2") || hasProblem(res.Problems, "set the grid in OPERA Cloud") {
 		t.Errorf("problems %+v", res.Problems)
 	}
 }
@@ -608,16 +608,17 @@ func TestPostBlockLongerStartStatus(t *testing.T) {
 
 // TestPostBlockShorter: one night shorter in V5: the Initial, Actual and Pickup grids of the
 // night the block loses are read, its rooms set to 0 (OPERA refuses the dates otherwise), then
-// the dates. The second grid read looks for nights without rooms (phase 61c).
+// the dates. The second grid read looks for nights without rooms (phase 61c), the third compares
+// the rooms of the nights kept (phase 61d).
 func TestPostBlockShorter(t *testing.T) {
 	ctx, _, cloud, opt, id := blockUpdateRun(t)
-	grids := len(cloud.gridBodies)
+	grids, reads := len(cloud.gridBodies), cloud.blkUpd.gridReads
 	res, err := Post(ctx, []string{blockEdit(t, shorter)}, opt)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Blocks.Updated != 1 || cloud.blkUpd.end[id] != "2026-06-14" || cloud.blkUpd.gridReads != 2 {
-		t.Fatalf("counts %+v end %s reads %d %v", res.Blocks, cloud.blkUpd.end[id], cloud.blkUpd.gridReads, errorsOf(res.Problems))
+	if res.Blocks.Updated != 1 || cloud.blkUpd.end[id] != "2026-06-14" || cloud.blkUpd.gridReads != reads+3 {
+		t.Fatalf("counts %+v end %s reads %d %v", res.Blocks, cloud.blkUpd.end[id], cloud.blkUpd.gridReads-reads, errorsOf(res.Problems))
 	}
 	sent := newBodies(cloud, grids)
 	if len(sent) != 1 || !strings.Contains(sent[0], `"start":"2026-06-14"`) || !strings.Contains(sent[0], `"onePerson":0`) || strings.Contains(sent[0], "2026-06-13") {

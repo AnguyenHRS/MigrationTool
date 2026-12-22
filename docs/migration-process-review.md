@@ -18,7 +18,7 @@ first, read back, and never repeat a create blindly. The gaps are at the edges o
 | R-20 | Records on a rate that is not on sale on the business date were refused. **Fixed for reservations (phase 61a)**; blocks, stays and closings still are |
 | R-21 | A definite block that gets longer in V5 gets nights without rooms, and later runs cannot repair it. **Fixed (phase 61c)** |
 | R-22, R-24 | A changed commission is refused every time; a wrong AR type is reported as changed |
-| R-23 | Definite blocks with pickups get a false warning that tells the user to change the block |
+| R-23 | Definite blocks with pickups got a false warning that told the user to change the block. **Fixed (phase 61d)** |
 | R-04, R-10, R-11 | Something removed in V5 (a fixed charge, a room type, a closing) stays in OPERA Cloud, and the tool does not say so |
 
 - **Findings:** 3 High, 9 Medium, 12 Low (section 2). Of the 24 findings of 2026-11-21, one is closed, six are partly
@@ -308,6 +308,14 @@ person must notice and correct it. **Low** = clarity, upkeep or a rare case.
   Definite blocks usually have pickups, so real grid changes are lost among false ones.
 - **Proposed fix:** compare with the block's own grid (`getBlock`), which the tool already reads. Not with Initial alone: it stays
   0 on nights opened with `ACTUAL` (R-21). Which figure to use needs a check on UAT first.
+- **Fix built (2026-12-22, phase 61d):** V5 is compared with the `Actual` figure of `getBlock`. The saved UAT reads show that it is
+  the rooms in the block in every case: with pickups, on nights opened with `ACTUAL` alone, and in status INQ. A night where V5
+  has fewer rooms than are picked up counts as equal once the block is down to the pickup.
+- **Second place with the same cause:** a definite block found by its code, with pickups, was sent a grid it did not need and then
+  failed. Fixed too; seen with the fake cloud only, not live.
+- **Fix proven live (runs `20261222-170245` to `-172545`):** only the name changed, no grid warning; 4 rooms in V5 on 10 and 12 May
+  gave a warning with exactly these two nights and no rooms were sent; back to 3 rooms, no warning; a repeat sent nothing for the
+  block. Not proven: an elastic block with more rooms picked up than blocked.
 
 ### R-24 Medium: an AR type that the hotel does not have is reported as "Changed", but OPERA Cloud ignores it
 
@@ -393,7 +401,7 @@ One row per operation of `docs/ohip-operations.md`: **130 operations, 50 of them
 | blk | postBlockRestriction | POST | yes | 2026-10-25, 20261025-193858, HTTP 201 | 1 / 0 | 2026-11-23 | **proven**, run 20261222-111058, HTTP 201 |
 | blk | getBlockRestrictions | GET | yes | 2026-10-25, 20261025-193858, HTTP 200 | 1 / 0 | 2026-11-23 | **proven**, run 20261222-111058, HTTP 200 |
 | blk | getBlocks | GET | yes | 2026-12-11, 20261211-130700, HTTP 200 | 97 / 0 |  | **proven**, run 20261222-104907, HTTP 200 (6 calls) |
-| blk | getBlockAvailability | GET | yes | 2026-12-11, 20261211-131913, HTTP 200 | 75 / 0 |  | **proven**, run 20261222-104907, HTTP 200 (7 calls) |
+| blk | getBlockAvailability | GET | yes | 2026-12-11, 20261211-131913, HTTP 200 | 75 / 0 |  | **proven**, run 20261222-104907, HTTP 200 (7 calls). Not called since phase 61d (R-23) |
 | inv | getInventoryStatistics | GET | yes | 2026-12-11, 20261211-130700, HTTP 200 | 98 / 0 |  | **proven**, run 20261222-104907, HTTP 200 (4 calls) |
 | inv | getItemInventory | GET | yes | 2026-11-14, 20261114-124531, HTTP 200 | 73 / 0 |  | not reached: no test reservation holds an inventory item |
 | fof | postRoomAssignment | POST | yes | 2026-11-28, 20261128-145324, HTTP 201 | 3 / 2 |  | not reached: a room in the first export goes with postReservation |
@@ -749,7 +757,8 @@ out of order 1–2 Nov 2027 and out of service 5–6 Nov 2027. Room 0109 was set
 3. ~~R-20, the rate list with every rate, also those not on sale.~~ Built for reservations (phase 61a).
 4. F-06 with R-02: ledger comparison in the Verify gate, and a warning when an amount changed.
 5. R-13, the business date in the dry run.
-6. R-22, R-23 and R-24, then R-04, R-10 and R-11: say when something removed in V5 stays in OPERA Cloud.
+6. R-22 and R-24, then R-04, R-10 and R-11: say when something removed in V5 stays in OPERA Cloud. ~~R-23~~ is built and proven on
+   UAT (phase 61d).
 7. F-01 to F-03: the in-house comparison in the Verify gate.
 
 **Questions only you can answer:**
