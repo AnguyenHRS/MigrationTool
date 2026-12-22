@@ -23,6 +23,8 @@ import (
 	"oxi2ohip/internal/ohip/gen/crmcfg"
 	"oxi2ohip/internal/ohip/gen/csh"
 	"oxi2ohip/internal/ohip/gen/entcfg"
+	"oxi2ohip/internal/ohip/gen/evm"
+	"oxi2ohip/internal/ohip/gen/evmcfg"
 	"oxi2ohip/internal/ohip/gen/fof"
 	"oxi2ohip/internal/ohip/gen/fofcfg"
 	"oxi2ohip/internal/ohip/gen/hsk"
@@ -47,6 +49,8 @@ type Client struct {
 	lov    *lov.Client
 	crmcfg *crmcfg.Client
 	entcfg *entcfg.Client
+	evm    *evm.Client
+	evmcfg *evmcfg.Client
 	rsvcfg *rsvcfg.Client
 	rtp    *rtp.Client
 	par    *par.Client
@@ -80,6 +84,12 @@ func New(cfg config.Config, tokens TokenProvider, hc *http.Client) (*Client, err
 	}
 	if c.entcfg, err = entcfg.NewClient(cfg.OHIPURL, entcfg.WithHTTPClient(hc), entcfg.WithRequestEditorFn(c.addHeaders)); err != nil {
 		return nil, fmt.Errorf("entcfg client: %w", err)
+	}
+	if c.evm, err = evm.NewClient(cfg.OHIPURL, evm.WithHTTPClient(hc), evm.WithRequestEditorFn(c.addHeaders)); err != nil {
+		return nil, fmt.Errorf("evm client: %w", err)
+	}
+	if c.evmcfg, err = evmcfg.NewClient(cfg.OHIPURL, evmcfg.WithHTTPClient(hc), evmcfg.WithRequestEditorFn(c.addHeaders)); err != nil {
+		return nil, fmt.Errorf("evmcfg client: %w", err)
 	}
 	if c.rsvcfg, err = rsvcfg.NewClient(cfg.OHIPURL, rsvcfg.WithHTTPClient(hc), rsvcfg.WithRequestEditorFn(c.addHeaders)); err != nil {
 		return nil, fmt.Errorf("rsvcfg client: %w", err)

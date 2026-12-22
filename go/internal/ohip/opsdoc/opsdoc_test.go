@@ -110,8 +110,9 @@ func TestRealDoc(t *testing.T) {
 	// postAccountComment; 107 since the cashier check (2026-11-30) added the fofcfg cashier list;
 	// 111 since phase 59d added deleteAccount, deleteNegotiatedRates, deletePreference and
 	// deleteGlobalPreference; 112 since phase 59f added putReinstateReservation; 113 since phase
-	// 59g added getBlockCancellationReasons.
-	if len(ops) != 113 || len(specs) != 17 {
-		t.Errorf("got %d operations in %d specs, want 113 in 17", len(ops), len(specs))
+	// 59g added getBlockCancellationReasons; 130 in 19 specs since phase 60a added the S&C read
+	// operations of evm and evmcfg.
+	if len(ops) != 130 || len(specs) != 19 {
+		t.Errorf("got %d operations in %d specs, want 130 in 19", len(ops), len(specs))
 	}
 }

@@ -145,5 +145,29 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | lov | GET /lov/v1/listOfValues/departments/RESERVATION/noteTypes (upper case: `Reservation`, as the original tool sent it, returns an empty list on UAT) | getNoteTypesLOV |
 | entcfg | GET /ent/config/v1/settings?hotelId=&parameterNameWildCard= (OPERA Controls; read-only; the child buckets for `settings check` and the Connection screen, phase 26a) | getOperaSettings |
 
+## S&C / OSEM (phase 60, read only)
+Phase 60a (docs/osem-migration-study.md): read operations only, for `osem check` and later
+read-back. Write operations (`postEvents`, `changeEventsResources`, …) are added in their own
+phase, each after a working request (CLAUDE.md, ohip-template-first).
+| Spec | Method | Path | Operation ID | Used for |
+| --- | --- | --- | --- | --- |
+| evm | GET | /evm/v1/hotels/{hotelId}/events/{eventId} | getEvent | Read one event (read-back) |
+| evm | GET | /evm/v1/hotels/{hotelId}/events | getEventsOneHotel | Search the hotel's events (by block, dates, status) |
+| evm | GET | /evm/v1/hotels/{hotelId}/eventsResources | getEventsResources | Read the menus and items booked on events (read-back) |
+| evmcfg | GET | /evm/config/v1/cateringEventTypes | getFunctionSpaceEventTypes | Event types (`osem check` count; later mapping target) |
+| evmcfg | GET | /evm/config/v1/hotels/{hotelId}/functionSpaces | getFunctionSpaces | Function spaces (`limit` at most 100 on UAT; menu classes, menu item classes and catering packages at most 25) |
+| evmcfg | GET | /evm/config/v1/hotels/{hotelId}/functionSpaces/{functionSpaceCode}/configurations | getFunctionSpaceConfig | A function space's valid rental and setup codes |
+| evmcfg | GET | /evm/config/v1/functionspaceSetupStyles | getFunctionSpaceSetupStyles | Setup styles |
+| evmcfg | GET | /evm/config/v1/functionSpaceRentalCodes | getCateringRentalCodes | Rental codes |
+| evmcfg | GET | /evm/config/v1/revenueTypes | getRevenueTypes | Catering revenue types |
+| evmcfg | GET | /evm/config/v1/revenueGroups | getRevenueGroups | Catering revenue groups |
+| evmcfg | GET | /evm/config/v1/itemClasses | getItemClasses | Item classes. Sent without `hotelId`: with it HRSSG-UAT returns an empty list (2026-12-12); the answer's entries carry their `hotelId`, and only the run's hotel is counted |
+| evmcfg | GET | /evm/config/v1/hotels/{hotelId}/inventoryItems | getInventoryItems | Inventory items of the hotel |
+| evmcfg | GET | /evm/config/v1/hotels/{hotelId}/cateringMenuClasses | getCateringMenuClasses | Menu classes |
+| evmcfg | GET | /evm/config/v1/hotels/{hotelId}/cateringMenuItemClasses | getCateringMenuItemClasses | Menu item classes |
+| evmcfg | GET | /evm/config/v1/hotels/{hotelId}/cateringMenuItems | getCateringMenuItems | Menu items |
+| evmcfg | GET | /evm/config/v1/hotels/{hotelId}/cateringMenus | getCateringMenus | Menus |
+| evmcfg | GET | /evm/config/v1/hotels/{hotelId}/cateringPackages | getCateringPackages | Catering packages |
+
 ## Request headers on every call
 `Authorization: Bearer <token>`, `x-app-key: <app key>`, `x-hotelid: <hotel id>`, `Content-Type: application/json`.

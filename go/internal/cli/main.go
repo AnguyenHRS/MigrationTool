@@ -124,6 +124,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runMonitor(ctx, cmdArgs, &g, stdout, stderr)
 	case "probe":
 		return runProbe(ctx, cmdArgs, &g, stdout, stderr)
+	case "osem":
+		return runOSEM(ctx, cmdArgs, &g, stdout, stderr)
 	case "emails":
 		return runEmails(ctx, cmdArgs, &g, stdout, stderr)
 	default:

@@ -11,6 +11,8 @@ package gen
 //go:generate go tool oapi-codegen -config crm/oapi-codegen.yaml ../spec/crm.json
 //go:generate go tool oapi-codegen -config crmcfg/oapi-codegen.yaml ../spec/crmcfg.json
 //go:generate go tool oapi-codegen -config entcfg/oapi-codegen.yaml ../spec/entcfg.json
+//go:generate go tool oapi-codegen -config evm/oapi-codegen.yaml ../spec/evm.json
+//go:generate go tool oapi-codegen -config evmcfg/oapi-codegen.yaml ../spec/evmcfg.json
 //go:generate go tool oapi-codegen -config csh/oapi-codegen.yaml ../spec/csh.json
 //go:generate go tool oapi-codegen -config fof/oapi-codegen.yaml ../spec/fof.json
 //go:generate go tool oapi-codegen -config fofcfg/oapi-codegen.yaml ../spec/fofcfg.json

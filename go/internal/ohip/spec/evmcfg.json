@@ -1,0 +1,5238 @@
+{
+  "components": {
+    "responses": {
+      "400": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "Bad Request"
+      },
+      "401": {
+        "description": "Unauthorized"
+      },
+      "403": {
+        "description": "Forbidden"
+      },
+      "404": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "Resource not found"
+      },
+      "405": {
+        "description": "Method not allowed"
+      },
+      "406": {
+        "description": "Not acceptable."
+      },
+      "413": {
+        "description": "Request Entity Too Large"
+      },
+      "414": {
+        "description": "Request URI Too Large"
+      },
+      "415": {
+        "description": "Unsupported Media Type"
+      },
+      "500": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "System Error"
+      },
+      "502": {
+        "description": "Bad Gateway"
+      },
+      "503": {
+        "description": "Service Unavailable"
+      }
+    },
+    "schemas": {
+      "baseFunctionSpaceRateType": {
+        "description": "Base type provides information about Catering Code which will be used for removal operation",
+        "properties": {
+          "code": {
+            "description": "Code is used to identify a Catering Code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "codeId": {
+            "description": "Code ID is used to identify a Catering Code by ID.",
+            "type": "number"
+          },
+          "default": {
+            "description": "Indicates that this rate is the default for the function space.",
+            "type": "boolean"
+          },
+          "displaySequence": {
+            "description": "Catering Codes display sequence Number",
+            "type": "number"
+          },
+          "hourly": {
+            "description": "Indicates that this rate is computed per hour.",
+            "type": "boolean"
+          },
+          "inactive": {
+            "description": "Indicates that this rate is inactive.",
+            "type": "boolean"
+          },
+          "minimunRevenue": {
+            "description": "Indicates that minimum revenue should be enforced for this rate code.",
+            "type": "boolean"
+          },
+          "rateType": {
+            "$ref": "#/components/schemas/functionSpaceRateTypeType"
+          },
+          "rentAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "revenueType": {
+            "description": "Catering revenue type used for function space rent amount.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "translatableDescription": {
+            "$ref": "#/components/schemas/translationTextType200"
+          }
+        },
+        "type": "object"
+      },
+      "cateringCodeType": {
+        "description": "Base type provides information about Catering Code which will be used for removal operation",
+        "properties": {
+          "code": {
+            "description": "Code is used to identify a Catering Code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "codeId": {
+            "description": "Code ID is used to identify a Catering Code by ID.",
+            "type": "number"
+          },
+          "displaySequence": {
+            "description": "Catering Codes display sequence Number",
+            "type": "number"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "translatableDescription": {
+            "$ref": "#/components/schemas/translationTextType200"
+          },
+          "webBookable": {
+            "description": "Indicator used for only WEB Code Type in Item Rate",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "cateringCodesType": {
+        "description": "Catering Code details.",
+        "items": {
+          "$ref": "#/components/schemas/cateringCodeType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "cateringMenuClassInfoType": {
+        "description": "Detailed attributes of Menu Class .",
+        "properties": {
+          "code": {
+            "description": "Field for unique code identifier for Menu Class.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "eventTypes": {
+            "$ref": "#/components/schemas/codeListType"
+          },
+          "inactive": {
+            "description": "Return true, when this Menu Item Class will not be available to be associated to a Catering Event.",
+            "type": "boolean"
+          },
+          "inactiveDate": {
+            "description": "Inactive date of menu class.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "name": {
+            "description": "This type holds name of Menu Class.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "webBookable": {
+            "description": "This type tells about whether menu class is book through web or not.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "cateringMenuClassListType": {
+        "description": "List of Values of Menu.",
+        "items": {
+          "$ref": "#/components/schemas/cateringMenuClassType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "cateringMenuClassType": {
+        "description": "Catering Menu Class which holds the value of menu class.",
+        "properties": {
+          "classId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "classInfo": {
+            "$ref": "#/components/schemas/cateringMenuClassInfoType"
+          },
+          "hotelId": {
+            "description": "The Hotel code which the menu class belongs to.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "menuList": {
+            "$ref": "#/components/schemas/cateringMenuListType"
+          }
+        },
+        "type": "object"
+      },
+      "cateringMenuClassesInfo": {
+        "description": "Response object to fetch Menu Classes.",
+        "properties": {
+          "count": {
+            "description": "Total number of rows returned",
+            "type": "integer"
+          },
+          "hasMore": {
+            "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "type": "integer"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "menuClassList": {
+            "$ref": "#/components/schemas/cateringMenuClassListType"
+          },
+          "offset": {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Evaluated total page count based on the requested max fetch count.",
+            "type": "integer"
+          },
+          "totalResults": {
+            "description": "Total number of rows queried",
+            "type": "integer"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "cateringMenuDetailListType": {
+        "description": "List of Values of Catering Menu Detail.",
+        "items": {
+          "$ref": "#/components/schemas/cateringMenuDetailType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "cateringMenuDetailType": {
+        "description": "Detailed attributes of Menu Item.",
+        "properties": {
+          "classInfo": {
+            "$ref": "#/components/schemas/codeDescriptionType"
+          },
+          "container": {
+            "$ref": "#/components/schemas/codeDescriptionType"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "course": {
+            "description": "Course number defined will be the display order of the Menu Items on the screen and in Banquet Event Order.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "custom": {
+            "description": "Indicates whether this menu item is custom",
+            "type": "boolean"
+          },
+          "demandFactor": {
+            "description": "Demand Factor of the Menu.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "dietaryPreferenceList": {
+            "$ref": "#/components/schemas/dietaryPrefListType"
+          },
+          "displayOrder": {
+            "description": "Defines the Display Order of the menu item class, to which the menu item is attached",
+            "type": "integer"
+          },
+          "eventTypes": {
+            "$ref": "#/components/schemas/codeListType"
+          },
+          "hotelId": {
+            "description": "The Hotel code which the menu item class belongs to",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "inactive": {
+            "description": "Check for the status of menu item",
+            "type": "boolean"
+          },
+          "includedMenu": {
+            "description": "Return true means, menu as Included in the Menu Price",
+            "type": "boolean"
+          },
+          "includedYN": {
+            "description": "Included flag",
+            "type": "boolean"
+          },
+          "itemConsumption": {
+            "description": "Selection of this notes that the price defined is charged 'as-consumed' basis",
+            "type": "boolean"
+          },
+          "mandatory": {
+            "description": "Return true means, menu as Included in the Menu Price",
+            "type": "boolean"
+          },
+          "menuName": {
+            "description": "Holds the value of Menu name.",
+            "maxLength": 30,
+            "type": "string"
+          },
+          "menuType": {
+            "$ref": "#/components/schemas/menuTypeType"
+          },
+          "name1": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "name2": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "name3": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "order": {
+            "description": "Order of Menu.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "origin1": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "origin2": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "portion": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "print": {
+            "description": "check if Print action is required for menu item",
+            "type": "boolean"
+          },
+          "quickInsertCode": {
+            "description": "Article number in Caps of menu item",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "responsibleDepartments": {
+            "$ref": "#/components/schemas/codeListType"
+          },
+          "restriction": {
+            "description": "Any particular restriction description in 100 charactera",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "revenueType": {
+            "description": "RevenueType of Menu Item",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "salesPrice": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "servings": {
+            "description": "Numeric value of servings of Menu item",
+            "type": "integer"
+          },
+          "webBookable": {
+            "description": "Check of Menu Item if it is web bookable",
+            "type": "boolean"
+          },
+          "year": {
+            "description": "This value is typically the year of the Wine",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "cateringMenuInfoType": {
+        "properties": {
+          "className": {
+            "description": "This type holds name of Menu Class Name.",
+            "maxLength": 30,
+            "type": "string"
+          },
+          "consumptionBased": {
+            "description": "This type holds value of consumption, Menu items will be charged on a consumption basis.",
+            "type": "boolean"
+          },
+          "courseCount": {
+            "description": "Define the Courses populated into the Multi Choice Menu Configuration",
+            "type": "integer"
+          },
+          "description": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "dietaryList": {
+            "$ref": "#/components/schemas/codeListType"
+          },
+          "eventDateRange": {
+            "$ref": "#/components/schemas/dateRangeType"
+          },
+          "eventTypes": {
+            "$ref": "#/components/schemas/codeListType"
+          },
+          "inactive": {
+            "description": "Selection will note this Menu is Inactive and unable to be added to a Catering Event.",
+            "type": "boolean"
+          },
+          "includedInMenu": {
+            "description": "Return true, when all Menu Items added will be marked as Included and there will be a Global Price for this menu",
+            "type": "boolean"
+          },
+          "includedInPrice": {
+            "description": "Return true means, menu item as Included in the Menu Price",
+            "type": "boolean"
+          },
+          "menusSold": {
+            "description": "The total number of menus sold for the day on which the event takes place.",
+            "type": "integer"
+          },
+          "multiChoice": {
+            "description": "Indicator of this being a multi-choice menu",
+            "type": "boolean"
+          },
+          "name": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "quickInsertCode": {
+            "description": "This type holds quick insert value, v5 functionality as Article Number for the Menu.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "restriction": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "salesPrice": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "sellDateRange": {
+            "$ref": "#/components/schemas/dateRangeType"
+          },
+          "servingSize": {
+            "description": "This type holds TableCapacity for the given Menu.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "servingType": {
+            "$ref": "#/components/schemas/servingType"
+          },
+          "type": {
+            "$ref": "#/components/schemas/menuTypeType"
+          },
+          "webBookable": {
+            "description": "This type tells about whether menu is book through web or not.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "cateringMenuItemClassInfoType": {
+        "properties": {
+          "className": {
+            "description": "Menu Item Class Name",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "code": {
+            "description": "Field for unique code identifier for Menu Item Class.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "eventTypeList": {
+            "$ref": "#/components/schemas/codeListType"
+          },
+          "hotelId": {
+            "description": "The Hotel code which the menu item class belongs to",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "iconName": {
+            "description": "Icon Name of the Menu Class",
+            "maxLength": 30,
+            "type": "string"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "menuType": {
+            "$ref": "#/components/schemas/menuTypeType"
+          },
+          "responsibleDepartmentList": {
+            "$ref": "#/components/schemas/codeListType"
+          },
+          "sequence": {
+            "description": "Sequence of the Menu Class",
+            "type": "integer"
+          },
+          "webBookable": {
+            "description": "Boolean value indicates whether the Menu Class is web bookable or not",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "cateringMenuItemClassListType": {
+        "description": "List of Values of Menu Item Class.",
+        "items": {
+          "$ref": "#/components/schemas/cateringMenuItemClassType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "cateringMenuItemClassType": {
+        "description": "Menu Item Class Values.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "itemClassInfo": {
+            "$ref": "#/components/schemas/cateringMenuItemClassInfoType"
+          },
+          "itemList": {
+            "$ref": "#/components/schemas/cateringMenuItemListType"
+          }
+        },
+        "type": "object"
+      },
+      "cateringMenuItemClassesInfo": {
+        "description": "Response object for retrieving Menu Item Classes.",
+        "properties": {
+          "count": {
+            "description": "Total number of rows returned",
+            "type": "integer"
+          },
+          "hasMore": {
+            "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "type": "integer"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "menuItemClassList": {
+            "$ref": "#/components/schemas/cateringMenuItemClassListType"
+          },
+          "offset": {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Evaluated total page count based on the requested max fetch count.",
+            "type": "integer"
+          },
+          "totalResults": {
+            "description": "Total number of rows queried",
+            "type": "integer"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "cateringMenuItemListType": {
+        "description": "List of Values of Menu Item.",
+        "items": {
+          "$ref": "#/components/schemas/cateringMenuItemType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "cateringMenuItemType": {
+        "description": "Detailed attributes of Menu Item.",
+        "properties": {
+          "classInfo": {
+            "$ref": "#/components/schemas/codeDescriptionType"
+          },
+          "code": {
+            "description": "Field for Unique code identifier for Menu Item.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "container": {
+            "$ref": "#/components/schemas/codeDescriptionType"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "custom": {
+            "description": "Indicates whether this menu item is custom",
+            "type": "boolean"
+          },
+          "description": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "dietaryPreferenceList": {
+            "$ref": "#/components/schemas/dietaryPrefListType"
+          },
+          "displayOrder": {
+            "description": "Defines the Display Order of the menu item class, to which the menu item is attached",
+            "type": "integer"
+          },
+          "eventTypes": {
+            "$ref": "#/components/schemas/codeListType"
+          },
+          "hotelId": {
+            "description": "The Hotel code which the menu item class belongs to",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "inactive": {
+            "description": "Check for the status of menu item",
+            "type": "boolean"
+          },
+          "includedYN": {
+            "description": "Included flag",
+            "type": "boolean"
+          },
+          "itemConsumption": {
+            "description": "Selection of this notes that the price defined is charged 'as-consumed' basis",
+            "type": "boolean"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "menuType": {
+            "$ref": "#/components/schemas/menuTypeType"
+          },
+          "name1": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "name2": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "name3": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "origin1": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "origin2": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "portion": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "print": {
+            "description": "check if Print action is required for menu item",
+            "type": "boolean"
+          },
+          "quickInsertCode": {
+            "description": "Article number in Caps of menu item",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "responsibleDepartments": {
+            "$ref": "#/components/schemas/codeListType"
+          },
+          "restriction": {
+            "description": "Any particular restriction description in 100 charactera",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "revenueType": {
+            "description": "RevenueType of Menu Item",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "salesPrice": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "servings": {
+            "description": "Numeric value of servings of Menu item",
+            "type": "integer"
+          },
+          "webBookable": {
+            "description": "Check of Menu Item if it is web bookable",
+            "type": "boolean"
+          },
+          "year": {
+            "description": "This value is typically the year of the Wine",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "cateringMenuItemsInfo": {
+        "description": "Response object for retrieving Menu Items.",
+        "properties": {
+          "cateringMenuItems": {
+            "$ref": "#/components/schemas/cateringMenuItemListType"
+          },
+          "count": {
+            "description": "Total number of rows returned",
+            "type": "integer"
+          },
+          "hasMore": {
+            "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "type": "integer"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "offset": {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Evaluated total page count based on the requested max fetch count.",
+            "type": "integer"
+          },
+          "totalResults": {
+            "description": "Total number of rows queried",
+            "type": "integer"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "cateringMenuListType": {
+        "description": "List of Values of Menu.",
+        "items": {
+          "$ref": "#/components/schemas/cateringMenuType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "cateringMenuRevListType": {
+        "description": "This type holds revenue list.",
+        "items": {
+          "$ref": "#/components/schemas/cateringMenuRevType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "cateringMenuRevType": {
+        "properties": {
+          "cost": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "costMargin": {
+            "description": "This type holds cost of the Menu.",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "internalQuote": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "price": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "priceMargin": {
+            "description": "This type holds price margin for the given Menu.",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "revenueType": {
+            "description": "This supports all Revenue Types",
+            "maxLength": 30,
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/menuTypeType"
+          }
+        },
+        "type": "object"
+      },
+      "cateringMenuType": {
+        "properties": {
+          "classId": {
+            "description": "This type holds class id for given menu.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "hotelId": {
+            "description": "The Hotel code which the catering menu belongs to.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "info": {
+            "$ref": "#/components/schemas/cateringMenuInfoType"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "menuDetailList": {
+            "$ref": "#/components/schemas/cateringMenuDetailListType"
+          },
+          "menuNoteList": {
+            "$ref": "#/components/schemas/eventResourceNotesType"
+          },
+          "multiChoiceList": {
+            "$ref": "#/components/schemas/cateringMultiChoiceMenuListType"
+          },
+          "revenueList": {
+            "$ref": "#/components/schemas/cateringMenuRevListType"
+          }
+        },
+        "type": "object"
+      },
+      "cateringMenusInfo": {
+        "description": "Response object to fetch Menu .",
+        "properties": {
+          "count": {
+            "description": "Total number of rows returned",
+            "type": "integer"
+          },
+          "hasMore": {
+            "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "type": "integer"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "menuList": {
+            "$ref": "#/components/schemas/cateringMenuListType"
+          },
+          "offset": {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Evaluated total page count based on the requested max fetch count.",
+            "type": "integer"
+          },
+          "totalResults": {
+            "description": "Total number of rows queried",
+            "type": "integer"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "cateringMultiChoiceMenuListType": {
+        "description": "This type holds Multi choice Menu.",
+        "items": {
+          "$ref": "#/components/schemas/cateringMultiChoiceMenuType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "cateringMultiChoiceMenuType": {
+        "properties": {
+          "choiceCount": {
+            "description": "This type holds choice count of the Menu.",
+            "type": "integer"
+          },
+          "course": {
+            "description": "This type holds Courses are defined for Menu.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "courseDescription": {
+            "$ref": "#/components/schemas/translationTextType100"
+          },
+          "courseId": {
+            "description": "This attributes identifies the courseldd.",
+            "type": "integer"
+          },
+          "courseName": {
+            "$ref": "#/components/schemas/translationTextType20"
+          }
+        },
+        "type": "object"
+      },
+      "cateringPackageEventListType": {
+        "description": "Collection of multiple Events associated with a particular Catering Packages.",
+        "items": {
+          "$ref": "#/components/schemas/cateringPackageEventType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "cateringPackageEventNoteListType": {
+        "description": "Collection of multiple Event Notes associated with a particular Catering Package Event.",
+        "items": {
+          "$ref": "#/components/schemas/cateringPackageEventNoteType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "cateringPackageEventNoteType": {
+        "description": "Type used for managing Event Notes associated with a particular Catering Package Event.",
+        "properties": {
+          "comment": {
+            "description": "Comment associated the Catering Package Event Note.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "createDateTime": {
+            "description": "Time stamp of the creation.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "creatorId": {
+            "description": "ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "internal": {
+            "description": "Indiciates if this is Internal.",
+            "type": "boolean"
+          },
+          "lastModifierId": {
+            "description": "Identifies the last software system or person to modify a record.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lastModifyDateTime": {
+            "description": "Time stamp of last modification.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "noteCode": {
+            "description": "Note Code/Type of the Catering Package Event Note.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "purgeDate": {
+            "description": "Date an item will be purged from a database (e.g., from a live database to an archive).",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "title": {
+            "description": "Title of the Catering Package Event Note.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "cateringPackageEventResourceType": {
+        "description": "Type used for managing Resources associated with a particular Catering Package Event.",
+        "properties": {
+          "isShareable": {
+            "description": "Defines if the Function Space is shareable.",
+            "type": "boolean"
+          },
+          "itemAttribute": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "itemRate": {
+            "description": "Rate Code associated with the Item.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the Resource.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "orderBy": {
+            "description": "Defines the Display Order of the Item or Pickup Sequence during the booking process for a Function Space.",
+            "type": "integer"
+          },
+          "price": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "quantity": {
+            "description": "Defines the quantity of the Item.",
+            "type": "integer"
+          },
+          "resourceId": {
+            "description": "Unique Identifier for a Resource associated with a particular Catering Package Event.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "resourceNotes": {
+            "$ref": "#/components/schemas/cateringPackageResourceNoteListType"
+          },
+          "revenueTypes": {
+            "$ref": "#/components/schemas/codeListType"
+          },
+          "roomRate": {
+            "description": "RateCode associated with the Function Space.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "roomSetup": {
+            "description": "Setup code of th Function Space.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/eventResourceType"
+          }
+        },
+        "type": "object"
+      },
+      "cateringPackageEventType": {
+        "description": "Type used for managing Events associated with a particular Catering Package.",
+        "properties": {
+          "alternate": {
+            "description": "Indicates if the function space requires an alternate space.",
+            "type": "boolean"
+          },
+          "dayOrder": {
+            "description": "Event Day for the Catering Package Event.",
+            "type": "integer"
+          },
+          "eventName": {
+            "description": "Event Name for the Catering Package Event.",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "eventTime": {
+            "$ref": "#/components/schemas/dateTimeSpanType"
+          },
+          "eventType": {
+            "description": "Event Type associated with the Catering Package Event.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "isMaster": {
+            "description": "Indiciates if this package event has sub-events.",
+            "type": "boolean"
+          },
+          "isShareable": {
+            "description": "Indicates if the function space should be booked as sharable.",
+            "type": "boolean"
+          },
+          "masterEventId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "notes": {
+            "$ref": "#/components/schemas/cateringPackageEventNoteListType"
+          },
+          "resources": {
+            "$ref": "#/components/schemas/cateringPackageResourceListType"
+          },
+          "room": {
+            "description": "Room details for the Catering Package Event.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "roomRateCode": {
+            "description": "Stores the selected rate code for the meeting room.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "roomSetup": {
+            "description": "Room Setup details for the Catering Package Event.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "sub": {
+            "description": "Indicates if the package event is a sub-event or not.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "cateringPackageInfoType": {
+        "description": "Catering Package details.",
+        "properties": {
+          "description": {
+            "$ref": "#/components/schemas/translationTextType200"
+          },
+          "duration": {
+            "description": "Duration (in days) of the Catering Package.",
+            "type": "integer"
+          },
+          "isTemplate": {
+            "description": "Defines if Catering Package is a Template or not.",
+            "type": "boolean"
+          },
+          "pkgCode": {
+            "description": "Package Code associated with the Catering Package.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "webBookable": {
+            "description": "Defines if web booking is allowed.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "cateringPackageListType": {
+        "description": "Collection of multiple Catering Packages.",
+        "items": {
+          "$ref": "#/components/schemas/cateringPackageType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "cateringPackagePricingListType": {
+        "description": "Collection of multiple Pricing Details associated with a particular Catering Package.",
+        "items": {
+          "$ref": "#/components/schemas/cateringPackagePricingType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "cateringPackagePricingType": {
+        "description": "Type used for managing Pricing Details associated with a particular Catering Package.",
+        "properties": {
+          "blockDate": {
+            "$ref": "#/components/schemas/dateTimeSpanType"
+          },
+          "bookingType": {
+            "description": "Collection of configured Booking Types for the package property.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "description": "Title of the Catering Package Event Note.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "flatRate": {
+            "description": "Defines if Flat Rate is applicable.",
+            "type": "boolean"
+          },
+          "id": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "marketCode": {
+            "description": "Market Code associated with the Price Details.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "maxAttendees": {
+            "description": "Maximum Attendees.",
+            "type": "integer"
+          },
+          "minAttendees": {
+            "description": "Minimum Attendees.",
+            "type": "integer"
+          },
+          "priceCode": {
+            "description": "Price Code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "revenueDetails": {
+            "$ref": "#/components/schemas/cateringPackageRevenueListType"
+          },
+          "sellDate": {
+            "$ref": "#/components/schemas/dateTimeSpanType"
+          },
+          "totalPrice": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "webBookable": {
+            "description": "Defines if web booking is allowed.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "cateringPackageResourceListType": {
+        "description": "Collection of multiple Resources associated with a particular Catering Package Event.",
+        "items": {
+          "$ref": "#/components/schemas/cateringPackageEventResourceType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "cateringPackageResourceNoteListType": {
+        "description": "Collection of multiple Resource Notes associated with a particular Catering Package Resource.",
+        "items": {
+          "$ref": "#/components/schemas/cateringPackageResourceNoteType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "cateringPackageResourceNoteType": {
+        "description": "Type used for managing Resource Notes associated with a particular Catering Package Resource.",
+        "properties": {
+          "comment": {
+            "description": "Comment associated the Catering Package Resource Note.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "createDateTime": {
+            "description": "Time stamp of the creation.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "creatorId": {
+            "description": "ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "internal": {
+            "description": "Indiciates if this is Internal.",
+            "type": "boolean"
+          },
+          "lastModifierId": {
+            "description": "Identifies the last software system or person to modify a record.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lastModifyDateTime": {
+            "description": "Time stamp of last modification.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "purgeDate": {
+            "description": "Date an item will be purged from a database (e.g., from a live database to an archive).",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "title": {
+            "description": "Title of the Catering Package Resource Note.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "cateringPackageRevenueListType": {
+        "description": "Collection of multiple Revenue Details associated with a particular Catering Package Price Code.",
+        "items": {
+          "$ref": "#/components/schemas/cateringPackageRevenueType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "cateringPackageRevenueType": {
+        "description": "Type used for managing Revenue Details associated with a particular Catering Package Price Code.",
+        "properties": {
+          "costExpected": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "orderBy": {
+            "description": "Sorting Order.",
+            "type": "integer"
+          },
+          "packageEventId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "revExpected": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "revForecast": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "revType": {
+            "description": "Revenue Type associated with the Catering Package Price Code.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "cateringPackageType": {
+        "description": "Type used for managing Catering Package.",
+        "properties": {
+          "eventsList": {
+            "$ref": "#/components/schemas/cateringPackageEventListType"
+          },
+          "hotelId": {
+            "description": "Hotel Code associated with the Catering Package.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "packageDetail": {
+            "$ref": "#/components/schemas/cateringPackageInfoType"
+          },
+          "pkgId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "pricingList": {
+            "$ref": "#/components/schemas/cateringPackagePricingListType"
+          }
+        },
+        "type": "object"
+      },
+      "cateringPackagesInfo": {
+        "properties": {
+          "count": {
+            "description": "Total number of rows returned",
+            "type": "integer"
+          },
+          "hasMore": {
+            "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "type": "integer"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "offset": {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "type": "integer"
+          },
+          "pkgTmplts": {
+            "$ref": "#/components/schemas/cateringPackageListType"
+          },
+          "totalPages": {
+            "description": "Evaluated total page count based on the requested max fetch count.",
+            "type": "integer"
+          },
+          "totalResults": {
+            "description": "Total number of rows queried",
+            "type": "integer"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "cateringRentalCodesDetails": {
+        "description": "Response object for fetching Catering Rental Code details.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "rentalCodes": {
+            "$ref": "#/components/schemas/cateringCodesType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "codeDescriptionType": {
+        "description": "This contains a generic code and description information.",
+        "properties": {
+          "code": {
+            "description": "Code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "description": "description.",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "codeListType": {
+        "items": {
+          "maxLength": 20,
+          "type": "string"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "comboElementRoomType": {
+        "description": "Details of each combo element room.",
+        "properties": {
+          "roomCode": {
+            "description": "Configured code of the room.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "roomDescription": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "roomProportion": {
+            "description": "Percentage occupied by the room.",
+            "type": "number"
+          },
+          "roomSize": {
+            "description": "Configured size of the room.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "comboRoomsType": {
+        "description": "This type holds a collection of combo elements for a function space.",
+        "items": {
+          "$ref": "#/components/schemas/comboElementRoomType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "currencyAmountType": {
+        "description": "A monetary value expressed with a currency code.",
+        "properties": {
+          "amount": {
+            "description": "A monetary amount.",
+            "type": "number"
+          },
+          "currencyCode": {
+            "description": "Provides a currency code to reflect the currency in which an amount may be expressed.",
+            "maxLength": 3,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "dailyAvailableInventoryItemType": {
+        "description": "Contains Daily Availability inventory item quantity details",
+        "properties": {
+          "endDate": {
+            "description": "Ending date for the daily availability.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "friday": {
+            "type": "boolean"
+          },
+          "monday": {
+            "type": "boolean"
+          },
+          "quantity": {
+            "description": "Quantity of item inventoy which will be availaible based on daily.",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "saturday": {
+            "type": "boolean"
+          },
+          "startDate": {
+            "description": "Starting date for the daily availability.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "sunday": {
+            "type": "boolean"
+          },
+          "thursday": {
+            "type": "boolean"
+          },
+          "tuesday": {
+            "type": "boolean"
+          },
+          "wednesday": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "dateRangeType": {
+        "description": "Date Range with Start and End dates.",
+        "properties": {
+          "end": {
+            "description": "The ending value of the date range.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "start": {
+            "description": "The starting value of the date range.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "dateTimeSpanType": {
+        "description": "Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.",
+        "properties": {
+          "endDateTime": {
+            "description": "Ending date and time for the time span. Uses the hotel's time zone.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "startDateTime": {
+            "description": "Starting date and time for the time span. Uses the hotel's time zone.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "dietaryPrefListType": {
+        "items": {
+          "$ref": "#/components/schemas/dietaryPrefType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "dietaryPrefType": {
+        "description": "Base type provides information about Catering Revenue Types Configuration.",
+        "properties": {
+          "code": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "type": {
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "errorInstance": {
+        "description": "Complex type that contains error instance details for a REST call.",
+        "properties": {
+          "detail": {
+            "description": "Human-readable description specific to this occurrence of the problem.",
+            "type": "string"
+          },
+          "instance": {
+            "description": "Absolute URI that identifies the specific occurrence of the problem.  It may or may not provide additional information if dereferenced.",
+            "type": "string"
+          },
+          "o:errorCode": {
+            "description": "Application error code, which is different from HTTP error code.",
+            "type": "string"
+          },
+          "o:errorPath": {
+            "description": "Path to the problem at the resource or property level.",
+            "type": "string"
+          },
+          "status": {
+            "description": "HTTP status code for this occurrence of the problem, set by the origin server.",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Short, human-readable summary of the problem.  The summary SHOULD NOT change for subsequent occurrences of the problem, except for purposes of localization.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Absolute URI [RFC3986] that identifies the problem type.  When dereferenced, it SHOULD provide a human-readable summary of the problem (for example, using HTML).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title"
+        ],
+        "title": "Error Instance Details",
+        "type": "object"
+      },
+      "eventResourceNoteType": {
+        "description": "Contains the event resource's note information.",
+        "properties": {
+          "createDateTime": {
+            "description": "Time stamp of the creation. Uses database time zone.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "creatorId": {
+            "description": "ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "internal": {
+            "description": "Indicates if the note is internal use only.",
+            "type": "boolean"
+          },
+          "lastModifierId": {
+            "description": "Identifies the last software system or person to modify a record.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lastModifyDateTime": {
+            "description": "Time stamp of last modification. Uses database time zone.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "note": {
+            "description": "Contains note text.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "noteCode": {
+            "description": "Note code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "noteId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "noteTitle": {
+            "description": "Contains note title.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "purgeDate": {
+            "description": "Date an item will be purged from a database (e.g., from a live database to an archive).",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "sequence": {
+            "description": "Contains display sequence.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "eventResourceNotesType": {
+        "description": "Contains event resource note information.",
+        "items": {
+          "$ref": "#/components/schemas/eventResourceNoteType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "eventResourceType": {
+        "description": "It represents Menu as Resource.",
+        "enum": [
+          "Space",
+          "Item",
+          "Menu"
+        ],
+        "type": "string"
+      },
+      "eventTypeConfigType": {
+        "description": "Representation of event record type.",
+        "properties": {
+          "coverable": {
+            "description": "Indicates if Event Type is coverable or not.",
+            "type": "boolean"
+          },
+          "description": {
+            "description": "Description to elaborate the Event Code Type.",
+            "maxLength": 50,
+            "type": "string"
+          },
+          "eventTypeCode": {
+            "description": "Code Field Value belongs to the Event Type.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "inactive": {
+            "description": "Determines the event type status as active or inactive",
+            "type": "boolean"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "mealType": {
+            "description": "Meal type associated with the event type.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "sequence": {
+            "description": "The sequence number of the event.",
+            "type": "integer"
+          },
+          "timeWindow": {
+            "$ref": "#/components/schemas/timeWindowType"
+          },
+          "translatableDescription": {
+            "$ref": "#/components/schemas/translationTextType50"
+          },
+          "webBookable": {
+            "description": "Defines if web booking is allowed or not.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "eventTypesType": {
+        "description": "Collection of Event Type",
+        "items": {
+          "$ref": "#/components/schemas/eventTypeConfigType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "exceptionDetailType": {
+        "description": "Complex type that contains error details for a REST call.",
+        "properties": {
+          "detail": {
+            "description": "Human-readable description specific to this occurrence of the problem.",
+            "type": "string"
+          },
+          "instance": {
+            "description": "Absolute URI that identifies the specific occurrence of the problem.  It may or may not provide additional information if dereferenced.",
+            "type": "string"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "o:errorCode": {
+            "description": "Application error code, which is different from HTTP error code.",
+            "type": "string"
+          },
+          "o:errorDetails": {
+            "description": "Details of the error message, consisting of a hierarchical tree structure.",
+            "items": {
+              "$ref": "#/components/schemas/errorInstance"
+            },
+            "type": "array"
+          },
+          "o:errorPath": {
+            "description": "Path to the problem at the resource or property level.",
+            "type": "string"
+          },
+          "status": {
+            "description": "HTTP status code for this occurrence of the problem, set by the origin server.",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Short, human-readable summary of the problem.  The summary SHOULD NOT change for subsequent occurrences of the problem, except for purposes of localization.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Absolute URI [RFC3986] that identifies the problem type.  When dereferenced, it SHOULD provide a human-readable summary of the problem (for example, using HTML).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title"
+        ],
+        "title": "Error Detail",
+        "type": "object"
+      },
+      "functionSpaceAlternateType": {
+        "description": "Details for alternate function spaces.",
+        "properties": {
+          "excludedCateringEventTypes": {
+            "$ref": "#/components/schemas/codeListType"
+          },
+          "forceAlternate": {
+            "description": "Flag to indicate if the function space must have an alternate space when used.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "functionSpaceConfigDetails": {
+        "description": "Response object for fetching function space config info.",
+        "properties": {
+          "functionSpace": {
+            "$ref": "#/components/schemas/functionSpaceConfigType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "functionSpaceConfigType": {
+        "description": "The summary information for a function space.",
+        "properties": {
+          "alternate": {
+            "$ref": "#/components/schemas/functionSpaceAlternateType"
+          },
+          "capacity": {
+            "$ref": "#/components/schemas/roomCapacityType"
+          },
+          "combo": {
+            "description": "Indicate if the function space is a combination room.",
+            "type": "boolean"
+          },
+          "comboElements": {
+            "$ref": "#/components/schemas/codeListType"
+          },
+          "comboRooms": {
+            "$ref": "#/components/schemas/comboRoomsType"
+          },
+          "description": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "dimension": {
+            "$ref": "#/components/schemas/functionSpaceDimensionType"
+          },
+          "displayInDiary": {
+            "description": "Indicate if the function space will be shown in the Function Diary by default.",
+            "type": "boolean"
+          },
+          "element": {
+            "description": "Indicate if the function space will be shown in the Function Diary by default.",
+            "type": "boolean"
+          },
+          "excludeFromForecast": {
+            "description": "Flag to indicate if the event of this function space should be excluded from the forecast report.",
+            "type": "boolean"
+          },
+          "floor": {
+            "description": "The floor on which the Function Space is located.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "forceAlternate": {
+            "description": "Indicate if the function space is forced to have alternate function spaces in case the function space becomes unvailable.",
+            "type": "boolean"
+          },
+          "fullUtilizationTime": {
+            "description": "The time in minutes that the function space would be considered at 100% utilization.",
+            "type": "number"
+          },
+          "futureEventsExist": {
+            "description": "If the function space has future event, the combo elements are not editable.",
+            "type": "boolean"
+          },
+          "handicapFacilities": {
+            "description": "Indicates whether the function space has handicap facilities.",
+            "type": "boolean"
+          },
+          "hotelId": {
+            "description": "Hotel Code where function space belongs to.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "inactive": {
+            "description": "if true, record will be considered as inactive.",
+            "type": "boolean"
+          },
+          "location": {
+            "description": "The building on which the Function Space is located.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "maxEvents": {
+            "description": "Maximum number of events for a shared function space.",
+            "type": "integer"
+          },
+          "orderBy1": {
+            "description": "The first custom order for sorting the function space display.",
+            "type": "integer"
+          },
+          "orderBy2": {
+            "description": "The second custom order for sorting the function space display.",
+            "type": "integer"
+          },
+          "orderBy3": {
+            "description": "The third custom order for sorting the function space display.",
+            "type": "integer"
+          },
+          "psuedoRoomType": {
+            "description": "Indicates whether the room type is psuedo.",
+            "type": "boolean"
+          },
+          "rates": {
+            "description": "List of available rates for the function space.",
+            "items": {
+              "$ref": "#/components/schemas/baseFunctionSpaceRateType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "roomCode": {
+            "description": "Room Code of the Function Space.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "roomType": {
+            "description": "Room Type of the Function Space.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "setupStyles": {
+            "description": "Setup Style Type for function space.",
+            "items": {
+              "description": "Type for the function space setup style ID",
+              "properties": {
+                "code": {
+                  "description": "Function Space Setup Style Code.",
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                "codeId": {
+                  "description": "Setup style code id .",
+                  "type": "number"
+                },
+                "default": {
+                  "description": "Indicate if the setup style is the default.",
+                  "type": "boolean"
+                },
+                "directory": {
+                  "description": "Display in Directory True or False.",
+                  "type": "boolean"
+                },
+                "displaySequence": {
+                  "description": "Description of the Function Space Setup Style.",
+                  "type": "integer"
+                },
+                "inactive": {
+                  "description": "Indicates if the Setup Style is active.",
+                  "type": "boolean"
+                },
+                "maxCapacity": {
+                  "description": "Maximum Capacity for function space setup style type.",
+                  "type": "integer"
+                },
+                "minCapacity": {
+                  "description": "Minimum Capacity for function space setup style type.",
+                  "type": "integer"
+                },
+                "translatableDescription": {
+                  "$ref": "#/components/schemas/translationTextType200"
+                },
+                "webBooking": {
+                  "description": "Bookmarkable via Website True or False.",
+                  "type": "boolean"
+                },
+                "webSetdown": {
+                  "description": "Setdown Time for web bookings.",
+                  "type": "integer"
+                },
+                "webSetup": {
+                  "description": "Setup Time for web bookings.",
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "shareable": {
+            "description": "Indicate if the function space is shareable.",
+            "type": "boolean"
+          },
+          "shortName": {
+            "description": "The Short Name of the Function Space.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "spaceName": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "spaceType": {
+            "description": "The Type which the Function Space belongs to.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "webBookable": {
+            "description": "Indicates whether the Function Space is web bookable or not.",
+            "type": "boolean"
+          },
+          "webViewable": {
+            "description": "Indicates whether the Function Space is web viewable or not.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "functionSpaceDimensionType": {
+        "description": "Detailed information on the capacity of a room.",
+        "properties": {
+          "area": {
+            "description": "Area of the room.",
+            "type": "number"
+          },
+          "length": {
+            "description": "Length of the room.",
+            "type": "number"
+          },
+          "maxHeight": {
+            "description": "Maximum height of the room.",
+            "type": "number"
+          },
+          "minHeight": {
+            "description": "Minimum height of the room.",
+            "type": "number"
+          },
+          "note": {
+            "description": "Additional information for the function space.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "unitOfMeasureCode": {
+            "description": "The unit of measure in a code format.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "weight": {
+            "description": "The maximum load that can be supported by the floor in this function space.",
+            "type": "number"
+          },
+          "width": {
+            "description": "Width of the room.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "functionSpaceEventTypesDetails": {
+        "description": "Response object of the Function Space Event Types.",
+        "properties": {
+          "eventTypes": {
+            "$ref": "#/components/schemas/eventTypesType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "functionSpaceRateTypeType": {
+        "description": "Indicates the function space rate is applied per person.",
+        "enum": [
+          "PerRoom",
+          "PerPerson"
+        ],
+        "type": "string"
+      },
+      "functionSpaceSetupStyleType": {
+        "description": "Type for the function space setup style ID",
+        "properties": {
+          "code": {
+            "description": "Function Space Setup Style Code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "codeId": {
+            "description": "Setup style code id .",
+            "type": "number"
+          },
+          "directory": {
+            "description": "Display in Directory True or False.",
+            "type": "boolean"
+          },
+          "displaySequence": {
+            "description": "Description of the Function Space Setup Style.",
+            "type": "integer"
+          },
+          "inactive": {
+            "description": "Indicates if the Setup Style is active.",
+            "type": "boolean"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "translatableDescription": {
+            "$ref": "#/components/schemas/translationTextType200"
+          },
+          "webBooking": {
+            "description": "Bookmarkable via Website True or False.",
+            "type": "boolean"
+          },
+          "webSetdown": {
+            "description": "Setdown Time for web bookings.",
+            "type": "integer"
+          },
+          "webSetup": {
+            "description": "Setup Time for web bookings.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "functionSpaceSetupStylesDetails": {
+        "description": "Response object for fetching function space setup styles.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "setupStyles": {
+            "$ref": "#/components/schemas/functionSpaceSetupStylesType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "functionSpaceSetupStylesType": {
+        "description": "List of the function space setup styles to be configured or fetched",
+        "items": {
+          "$ref": "#/components/schemas/functionSpaceSetupStyleType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "functionSpaceSummaryType": {
+        "description": "The summary information for a function space.",
+        "properties": {
+          "combo": {
+            "description": "Indicate if the function space is a combination room.",
+            "type": "boolean"
+          },
+          "element": {
+            "description": "Indicate if the function space will be shown in the Function Diary by default.",
+            "type": "boolean"
+          },
+          "floor": {
+            "description": "The floor on which the Function Space is located.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "forceAlternate": {
+            "description": "Indicate if the function space is forced to have alternate function spaces in case the function space becomes unvailable.",
+            "type": "boolean"
+          },
+          "fullUtilizationTime": {
+            "description": "The time in minutes that the function space would be considered at 100% utilization.",
+            "type": "number"
+          },
+          "handicapFacilities": {
+            "description": "Indicates whether the function space has handicap facilities.",
+            "type": "boolean"
+          },
+          "hotelId": {
+            "description": "Hotel Code where function space belongs to.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "inactive": {
+            "description": "if true, record will be considered as inactive.",
+            "type": "boolean"
+          },
+          "location": {
+            "description": "The building on which the Function Space is located.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "orderBy1": {
+            "description": "The first custom order for sorting the function space display.",
+            "type": "integer"
+          },
+          "orderBy2": {
+            "description": "The second custom order for sorting the function space display.",
+            "type": "integer"
+          },
+          "orderBy3": {
+            "description": "The third custom order for sorting the function space display.",
+            "type": "integer"
+          },
+          "psuedoRoomType": {
+            "description": "Indicates whether the room type is psuedo.",
+            "type": "boolean"
+          },
+          "roomCode": {
+            "description": "Room Code of the Function Space.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "roomType": {
+            "description": "Room Type of the Function Space.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "shareable": {
+            "description": "Indicate if the function space is shareable.",
+            "type": "boolean"
+          },
+          "shortName": {
+            "description": "The Short Name of the Function Space.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "spaceName": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "spaceType": {
+            "description": "The Type which the Function Space belongs to.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "webBookable": {
+            "description": "Indicates whether the Function Space is web bookable or not.",
+            "type": "boolean"
+          },
+          "webViewable": {
+            "description": "Indicates whether the Function Space is web viewable or not.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "functionSpacesDetails": {
+        "description": "Response object for fetching function spaces summary info at the property level.",
+        "properties": {
+          "count": {
+            "description": "Total number of rows returned",
+            "type": "integer"
+          },
+          "functionSpaces": {
+            "$ref": "#/components/schemas/functionSpacesSummaryType"
+          },
+          "hasMore": {
+            "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "type": "integer"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "offset": {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Evaluated total page count based on the requested max fetch count.",
+            "type": "integer"
+          },
+          "totalResults": {
+            "description": "Total number of rows queried",
+            "type": "integer"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "functionSpacesSummaryType": {
+        "description": "The summary information for a function space.",
+        "items": {
+          "$ref": "#/components/schemas/functionSpaceSummaryType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "instanceLink": {
+        "description": "Metadata describing link description objects that MAY appear in the JSON instance representation.",
+        "properties": {
+          "href": {
+            "description": "URI [RFC3986] or URI Template [RFC6570]. If the value is set to URI Template, then the \"templated\" property must be set to true.",
+            "type": "string"
+          },
+          "method": {
+            "description": "HTTP method for requesting the target of the link.",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "DELETE",
+              "PATCH",
+              "OPTIONS",
+              "HEAD"
+            ],
+            "type": "string"
+          },
+          "operationId": {
+            "description": "The operationId of the path you can call to follow this link.  This allows you to look up not only the path and method, but the description of that path and any parameters you need to supply.",
+            "type": "string"
+          },
+          "rel": {
+            "description": "Name of the link relation that, in addition to the type property, can be used to retrieve link details. For example, href or profile.",
+            "type": "string"
+          },
+          "targetSchema": {
+            "description": "Link to the metadata of the resource, such as JSON-schema, that describes the resource expected when dereferencing the target resource..",
+            "type": "string"
+          },
+          "templated": {
+            "default": false,
+            "description": "Boolean flag that specifies that \"href\" property is a URI or URI Template. If the property is a URI template, set this value to true. By default, this value is false.",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "Exact copy of the \"summary\" field on the linked operation.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inventoryItemType": {
+        "description": "Inventory Items identification details.",
+        "properties": {
+          "attributes": {
+            "$ref": "#/components/schemas/itemAttributesType"
+          },
+          "code": {
+            "description": "This type holds code of Item Inventory.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "dailyInventoryItems": {
+            "description": "List of Daily Available inventory items.",
+            "items": {
+              "$ref": "#/components/schemas/dailyAvailableInventoryItemType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "departments": {
+            "$ref": "#/components/schemas/codeListType"
+          },
+          "displaySequence": {
+            "description": "The display sequence of the Item.",
+            "type": "number"
+          },
+          "eventTypes": {
+            "$ref": "#/components/schemas/codeListType"
+          },
+          "externalOrder": {
+            "description": "Flag to define if the inventory item can be ordered externally when the item is marked as critical.",
+            "type": "boolean"
+          },
+          "hotelId": {
+            "description": "The Hotel code which the item belongs to.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "itemClassCode": {
+            "description": "The Item Class Code which the item belongs to.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "itemClassDescription": {
+            "description": "The Description of the Item Class.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "itemClassDisplaySequence": {
+            "description": "Display sequence of Item Class.",
+            "type": "number"
+          },
+          "itemClassId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "itemCode": {
+            "description": "The Article Number of the Item.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "itemDescription": {
+            "description": "The Description of the Item.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "itemFromTemplate": {
+            "description": "Indicates whether Item is from a Template or not.",
+            "type": "boolean"
+          },
+          "itemId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "itemName": {
+            "$ref": "#/components/schemas/translationTextType200"
+          },
+          "itemPool": {
+            "description": "The Item Pool description of the Item.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "print": {
+            "description": "The Revenue Type of the Item.",
+            "type": "boolean"
+          },
+          "rates": {
+            "$ref": "#/components/schemas/itemRatesType"
+          },
+          "resourceNotes": {
+            "$ref": "#/components/schemas/eventResourceNotesType"
+          },
+          "revenueType": {
+            "description": "The Revenue Type of the Item.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "revenueTypeEditable": {
+            "description": "If true, the revenue could be changed.",
+            "type": "boolean"
+          },
+          "sellInfo": {
+            "description": "The Sell Information of the Item.",
+            "properties": {
+              "available": {
+                "$ref": "#/components/schemas/dateTimeSpanType"
+              },
+              "availableQty": {
+                "description": "Available quantity during a period of time.",
+                "type": "number"
+              },
+              "criticalInventory": {
+                "description": "Flag to issue a warning if this inventory item is overbooked.",
+                "type": "boolean"
+              },
+              "defaultDuration": {
+                "description": "Define the default duration days when booking the Item.",
+                "type": "integer"
+              },
+              "defaultQty": {
+                "description": "Defines the default quantity when booking the Item.",
+                "type": "number"
+              },
+              "discountable": {
+                "description": "Specifies if a discount is allowed for this item.",
+                "type": "boolean"
+              },
+              "fixedCharge": {
+                "description": "If true, the Fixed Charges screen will be automatically displayed when this item gets attached to a reservation.",
+                "type": "boolean"
+              },
+              "itemClassDiscountable": {
+                "description": "Specifies if a discount is allowed for the Item Class.",
+                "type": "boolean"
+              },
+              "itemClassWebBookable": {
+                "description": "Specifies if web booking is allowed for the Item Class.",
+                "type": "boolean"
+              },
+              "outsideStay": {
+                "description": "Define if the the Item could be held outside of the reservation stay days.",
+                "type": "boolean"
+              },
+              "price": {
+                "$ref": "#/components/schemas/currencyAmountType"
+              },
+              "qtyInStock": {
+                "description": "Item quantity in Stock.",
+                "type": "number"
+              },
+              "sellControl": {
+                "description": "If true, item is mandatory for booking.",
+                "type": "boolean"
+              },
+              "sellSeparate": {
+                "description": "If true, the item could be sold separately.",
+                "type": "boolean"
+              },
+              "webBookable": {
+                "description": "If true, web booking is allowed.",
+                "type": "boolean"
+              },
+              "welcomeOffer": {
+                "description": "If true, the item can be attached as part of a Welcome Offer",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "setdownTime": {
+            "description": "Setdown Time of the Item in minutes.",
+            "type": "number"
+          },
+          "setupTime": {
+            "description": "Setup Time of the Item in minutes.",
+            "type": "number"
+          },
+          "traceText": {
+            "description": "The Trace Text of the Item.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "tracesPerDay": {
+            "description": "Flag to indicate that trace text will be created for each day of the Item Inventory.",
+            "type": "boolean"
+          },
+          "usedForEvents": {
+            "description": "If true, the item is used for events.",
+            "type": "boolean"
+          },
+          "usedForReservation": {
+            "description": "If true, the item is used for reservation.",
+            "type": "boolean"
+          },
+          "vendors": {
+            "$ref": "#/components/schemas/itemVendorsType"
+          }
+        },
+        "type": "object"
+      },
+      "inventoryItems": {
+        "description": "Response object to fetch Inventory Items Setup configuration",
+        "properties": {
+          "items": {
+            "$ref": "#/components/schemas/inventoryItemsType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "inventoryItemsType": {
+        "description": "List of Inventory Items.",
+        "items": {
+          "$ref": "#/components/schemas/inventoryItemType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "itemAttributeType": {
+        "description": "Details of the Item Attribute.",
+        "properties": {
+          "default": {
+            "description": "If true, it's the default Attribute for the Item.",
+            "type": "boolean"
+          },
+          "itemAttributeId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "setdownTime": {
+            "description": "The Setdown Time of the Item Attribute in minutes.",
+            "type": "number"
+          },
+          "setupTime": {
+            "description": "The Setup Time of the Item Attribute in minutes.",
+            "type": "number"
+          },
+          "translatableName": {
+            "$ref": "#/components/schemas/translationTextType200"
+          }
+        },
+        "type": "object"
+      },
+      "itemAttributesType": {
+        "description": "List of Item Attributes.",
+        "items": {
+          "$ref": "#/components/schemas/itemAttributeType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "itemClassType": {
+        "description": "Provides information about the Item Class.",
+        "properties": {
+          "classId": {
+            "description": "ClassID of the Item Class.",
+            "type": "number"
+          },
+          "code": {
+            "description": "Code of the Item Class.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "departments": {
+            "$ref": "#/components/schemas/codeListType"
+          },
+          "description": {
+            "$ref": "#/components/schemas/translationTextType200"
+          },
+          "discountOverrideWarnings": {
+            "description": "Indicates whether the all items to be updated when there are warnings for discountable.",
+            "type": "boolean"
+          },
+          "discountable": {
+            "description": "Indicates whether the Item Class is discountable or not.",
+            "type": "boolean"
+          },
+          "displaySequence": {
+            "description": "Sequence of Item Class.",
+            "type": "number"
+          },
+          "eventTypes": {
+            "$ref": "#/components/schemas/codeListType"
+          },
+          "hotelId": {
+            "description": "Code of the Hotel.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "overrideWarnings": {
+            "description": "Indicates whether the all items to be updated when there are warnings.",
+            "type": "boolean"
+          },
+          "type": {
+            "$ref": "#/components/schemas/itemClassTypeType"
+          },
+          "webBookable": {
+            "description": "Indicates whether the Item Class is BookableViaWebsite or not.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "itemClassTypeType": {
+        "description": "Defines values for Item Class Type.",
+        "enum": [
+          "Reservation",
+          "Events",
+          "Leisure",
+          "ReservationAndEvents",
+          "EventsAndLeisure",
+          "LeisureAndReservation",
+          "ReservationAndEventsAndLeisure"
+        ],
+        "type": "string"
+      },
+      "itemClassesInfo": {
+        "description": "Response object for fetching item class.",
+        "properties": {
+          "itemClasses": {
+            "$ref": "#/components/schemas/itemClassesType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "itemClassesType": {
+        "description": "Holds Item Class details.",
+        "items": {
+          "$ref": "#/components/schemas/itemClassType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "itemRateType": {
+        "description": "Details of the Item Rate.",
+        "properties": {
+          "default": {
+            "description": "If true, it's the default Rate for the Item.",
+            "type": "boolean"
+          },
+          "hourly": {
+            "description": "If true, it's hourly rate.",
+            "type": "boolean"
+          },
+          "itemRateCode": {
+            "description": "The Rate Code of the Item Rate.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "itemRateId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "name": {
+            "description": "The Name of the Item Rate.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          }
+        },
+        "type": "object"
+      },
+      "itemRatesType": {
+        "description": "List of Item Rates.",
+        "items": {
+          "$ref": "#/components/schemas/itemRateType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "itemVendorType": {
+        "description": "Details of the Item Vendor.",
+        "properties": {
+          "email": {
+            "description": "The email address of the Vendor.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "fax": {
+            "description": "The fax number of the Vendor.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "leadTime": {
+            "description": "Lead time for ordering.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "name": {
+            "description": "The Name of the vendor.",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "phone": {
+            "description": "The phone number of the Vendor.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "priority": {
+            "description": "The Priority of the Vendor.",
+            "type": "number"
+          },
+          "profileId": {
+            "$ref": "#/components/schemas/profileId"
+          }
+        },
+        "type": "object"
+      },
+      "itemVendorsType": {
+        "description": "List of Item Vendors.",
+        "items": {
+          "$ref": "#/components/schemas/itemVendorType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "links": {
+        "items": {
+          "$ref": "#/components/schemas/instanceLink"
+        },
+        "type": "array"
+      },
+      "managedByOptions": {
+        "description": "Describes of the Configuration is Managed by Enterprise or Property.",
+        "enum": [
+          "EnterpriseManaged",
+          "PropertyManaged",
+          "EnterpriseEnforced",
+          "PropertyOverridden"
+        ],
+        "type": "string"
+      },
+      "menuTypeType": {
+        "description": "Defines values for Menu Type",
+        "enum": [
+          "Food",
+          "Beverage"
+        ],
+        "type": "string"
+      },
+      "profileId": {
+        "description": "An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).",
+        "properties": {
+          "id": {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "idContext": {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "idExtension": {
+            "description": "Additional identifying value assigned by the creating system.",
+            "type": "integer"
+          },
+          "instance": {
+            "description": "The identification of a record as it exists at a point in time. An instance is used in update messages where the sender must assure the server that the update sent refers to the most recent modification level of the object being updated.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "type": {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "url": {
+            "description": "URL that identifies the location associated with the record identified by the UniqueID.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "revenueGroupType": {
+        "description": "Provides information about Catering Revenue Group along with Revenue Type Code.",
+        "properties": {
+          "code": {
+            "description": "Code is used to identify a Catering Revenue Group.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "displaySequence": {
+            "description": "Sequence Number of the Catering Revenue Group.",
+            "type": "number"
+          },
+          "inactive": {
+            "description": "Indicates if the Catering Revenue Group is inactive.",
+            "type": "boolean"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "revenueTypes": {
+            "$ref": "#/components/schemas/revenueTypesType"
+          },
+          "translatableDescription": {
+            "$ref": "#/components/schemas/translationTextType200"
+          }
+        },
+        "type": "object"
+      },
+      "revenueGroupsInfo": {
+        "description": "Response object for fetching Catering Revenue Groups configurations.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "revenueGroups": {
+            "$ref": "#/components/schemas/revenueGroupsType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "revenueGroupsType": {
+        "description": "Details for Catering Revenue Group along with associated Revenue Type codes.",
+        "items": {
+          "$ref": "#/components/schemas/revenueGroupType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "revenueTypeDetailType": {
+        "description": "Details type provides information about Catering Revenue Type Details.",
+        "properties": {
+          "hotelId": {
+            "description": "Hotel Code is used to set associated revenue type details.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "revenueMinimum": {
+            "description": "Indicates if this revenue type contributes to the revenue minimum.",
+            "type": "boolean"
+          },
+          "tax": {
+            "description": "VAT % to calculate Net Catering Revenues.",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "revenueTypeDetailsType": {
+        "description": "List of Revenue details associated to a Revenue Type (Additional Details)",
+        "items": {
+          "$ref": "#/components/schemas/revenueTypeDetailType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "revenueTypeType": {
+        "description": "Base type provides information about Catering Revenue Types Configuration.",
+        "properties": {
+          "code": {
+            "description": "Code is used to identify a Catering Revenue Type/Code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "displaySequence": {
+            "description": "Revenue Types display sequence Number",
+            "type": "number"
+          },
+          "foodAndBeverage": {
+            "description": "Flag for Food and Beverages.",
+            "type": "boolean"
+          },
+          "inactive": {
+            "description": "Indicates if the Revenue type Code is inactive.",
+            "type": "boolean"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "revenueDetails": {
+            "$ref": "#/components/schemas/revenueTypeDetailsType"
+          },
+          "revenueGroup": {
+            "description": "Revenue Group",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "translatableDescription": {
+            "$ref": "#/components/schemas/translationTextType200"
+          }
+        },
+        "type": "object"
+      },
+      "revenueTypesInfo": {
+        "description": "Response object for fetching Revenue Types Setup configurations.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "revenueTypes": {
+            "$ref": "#/components/schemas/revenueTypesType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "revenueTypesType": {
+        "description": "List of Revenue Types to be configured",
+        "items": {
+          "$ref": "#/components/schemas/revenueTypeType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "roomCapacityType": {
+        "description": "Detailed information on the capacity of a room.",
+        "properties": {
+          "maxCapacity": {
+            "description": "Maximum capacity of the room.",
+            "type": "integer"
+          },
+          "minCapacity": {
+            "description": "Minimum capacity of the room.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "servingType": {
+        "description": "Serving",
+        "enum": [
+          "Pp",
+          "Pt"
+        ],
+        "type": "string"
+      },
+      "timeWindowType": {
+        "description": "Defines a Time period with start time and an end time.",
+        "properties": {
+          "endTime": {
+            "description": "End Time of the Time window.",
+            "type": "string"
+          },
+          "startTime": {
+            "description": "Start Time of the Time window.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "translationTextType100": {
+        "description": "Contains Multiple translated texts and language codes.",
+        "properties": {
+          "defaultText": {
+            "description": "Default text with Character length from 0 to 100.",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "translatedTexts": {
+            "$ref": "#/components/schemas/translationsTextType"
+          }
+        },
+        "type": "object"
+      },
+      "translationTextType20": {
+        "description": "Contains Multiple translated texts and language codes.",
+        "properties": {
+          "defaultText": {
+            "description": "Default text with Character length from 0 to 20.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "translatedTexts": {
+            "$ref": "#/components/schemas/translationsTextType"
+          }
+        },
+        "type": "object"
+      },
+      "translationTextType200": {
+        "description": "Contains Multiple translated texts and language codes.",
+        "properties": {
+          "defaultText": {
+            "description": "Default text with Character length from 0 to 200.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "translatedTexts": {
+            "$ref": "#/components/schemas/translationsTextType"
+          }
+        },
+        "type": "object"
+      },
+      "translationTextType2000": {
+        "description": "Contains Multiple translated texts and language codes.",
+        "properties": {
+          "defaultText": {
+            "description": "Default text with Character length from 0 to 2000.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "translatedTexts": {
+            "$ref": "#/components/schemas/translationsTextType"
+          }
+        },
+        "type": "object"
+      },
+      "translationTextType50": {
+        "description": "Contains Multiple translated texts and language codes.",
+        "properties": {
+          "defaultText": {
+            "description": "Default text with Character length from 0 to 50.",
+            "maxLength": 50,
+            "type": "string"
+          },
+          "translatedTexts": {
+            "$ref": "#/components/schemas/translationsTextType"
+          }
+        },
+        "type": "object"
+      },
+      "translationsTextType": {
+        "description": "Language code for the translation.",
+        "items": {
+          "description": "Language code for the translation.",
+          "properties": {
+            "language": {
+              "description": "Language identification.",
+              "maxLength": 20,
+              "type": "string"
+            },
+            "value": {
+              "description": "Used for Character Strings, length 0 to 2000.",
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "uniqueID_Type": {
+        "description": "An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).",
+        "properties": {
+          "id": {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "type": {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "warningType": {
+        "description": "Used when a message has been successfully processed to report any warnings or business errors that occurred.",
+        "properties": {
+          "code": {
+            "description": "If present, this refers to a table of coded values exchanged between applications to identify errors or warnings.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "docURL": {
+            "description": "If present, this URL refers to an online description of the error that occurred.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "language": {
+            "description": "Language identification.",
+            "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+            "type": "string"
+          },
+          "recordId": {
+            "description": "If present, this attribute allows for batch processing and the identification of the record that failed amongst a group of records. This value may contain a concatenation of a unique failed transaction ID with specific record(s) associated with that transaction.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "rph": {
+            "description": "Reference Place Holder used as an index for this warning.",
+            "maxLength": 8,
+            "minLength": 1,
+            "type": "string"
+          },
+          "shortText": {
+            "description": "An abbreviated version of the error in textual format.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "status": {
+            "description": "If present, recommended values are those enumerated in the ErrorRS, (NotProcessed Incomplete Complete Unknown) however, the data type is designated as string data, recognizing that trading partners may identify additional status conditions not included in the enumeration.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "tag": {
+            "description": "If present, this attribute may identify an unknown or misspelled tag that caused an error in processing. It is recommended that the Tag attribute use XPath notation to identify the location of a tag in the event that more than one tag of the same name is present in the document. Alternatively, the tag name alone can be used to identify missing data [Type=ReqFieldMissing].",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "type": {
+            "description": "The Warning element MUST contain the Type attribute that uses a recommended set of values to indicate the warning type. The validating XSD can expect to accept values that it has NOT been explicitly coded for and process them by using Type =\"Unknown\".",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "value": {
+            "description": "Property Value",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "warningsType": {
+        "description": "Used in conjunction with the Success element to define a business error.",
+        "items": {
+          "$ref": "#/components/schemas/warningType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      }
+    }
+  },
+  "externalDocs": {
+    "description": "Find out more about Oracle Hospitality",
+    "url": "https://docs.oracle.com/en/industries/hospitality/integration_platforms.html"
+  },
+  "info": {
+    "contact": {
+      "email": "hospitality-integrations_ww@oracle.com"
+    },
+    "description": "This API caters for Event Configuration in OPERA Cloud. \u003cbr /\u003e\u003cThere are operations to post, update, fetch and delete codes such as item inventory, function spaces, menu items and many more.\u003cbr /\u003e\u003cbr /\u003e Compatible with OPERA Cloud release 26.3.0.0.\u003cbr /\u003e\u003cbr /\u003e\u003cp\u003e This document and all content within is available under the Universal Permissive License v 1.0 (https://oss.oracle.com/licenses/upl). Copyright (c) 2020, 2026 Oracle and/or its affiliates.\u003c/p\u003e",
+    "license": {
+      "name": "UPL",
+      "url": "https://opensource.org/licenses/upl"
+    },
+    "termsOfService": "https://www.oracle.com/legal/terms.html",
+    "title": "OPERA Cloud Event Configuration API",
+    "version": "26.3.0.0"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/evm/config/v1/cateringEventTypes": {
+      "get": {
+        "description": "Use this API to get Function Space Event Types. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetFunctionSpaceEventTypes\u003c/p\u003e",
+        "operationId": "getFunctionSpaceEventTypes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "codes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Specifies the Event field value description to search.",
+            "in": "query",
+            "name": "description",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/functionSpaceEventTypesDetails"
+                }
+              }
+            },
+            "description": "Response object of the Function Space Event Types.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "FunctionSpaceEventTypes not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Function Space Event Types",
+        "tags": [
+          "ChainConfig"
+        ]
+      }
+    },
+    "/evm/config/v1/functionSpaceRentalCodes": {
+      "get": {
+        "description": "Use this API to get Catering s Rental Codes. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetCateringRentalCodes\u003c/p\u003e",
+        "operationId": "getCateringRentalCodes",
+        "parameters": [
+          {
+            "description": "Determines wether to fetch inactive records or not.",
+            "in": "query",
+            "name": "fetchInactive",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Codes to be searched.",
+            "in": "query",
+            "name": "codes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Wildcard search on the code.",
+            "in": "query",
+            "name": "wildCard",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Description of the code.",
+            "in": "query",
+            "name": "description",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/cateringRentalCodesDetails"
+                }
+              }
+            },
+            "description": "Response object for fetching Catering Rental Code details.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "CateringRentalCodes not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Catering s Rental Codes",
+        "tags": [
+          "HotelConfig"
+        ]
+      }
+    },
+    "/evm/config/v1/functionspaceSetupStyles": {
+      "get": {
+        "description": "Use this API to get Function space setup styles. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetFunctionSpaceSetupStyles\u003c/p\u003e",
+        "operationId": "getFunctionSpaceSetupStyles",
+        "parameters": [
+          {
+            "description": "Determines wether to fetch inactive records or not.",
+            "in": "query",
+            "name": "fetchInactive",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Codes to be searched.",
+            "in": "query",
+            "name": "codes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Wildcard search on the code.",
+            "in": "query",
+            "name": "wildCard",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Description of the code.",
+            "in": "query",
+            "name": "description",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/functionSpaceSetupStylesDetails"
+                }
+              }
+            },
+            "description": "Response object for fetching function space setup styles.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "FunctionSpaceSetupStyles not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Function space setup styles",
+        "tags": [
+          "HotelConfig"
+        ]
+      }
+    },
+    "/evm/config/v1/hotels/{hotelId}/cateringMenuClasses": {
+      "get": {
+        "description": "Get menu classes for a property. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetCateringMenuClasses\u003c/p\u003e \u003cp\u003eThe maximum allowable limit for this API is \u003cstrong\u003e25\u003c/strong\u003e.\u003c/p\u003e",
+        "operationId": "getCateringMenuClasses",
+        "parameters": [
+          {
+            "description": "Unique OPERA Hotel ID",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The name of Menu Class.",
+            "in": "query",
+            "name": "className",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "If true this boolean will set the criteria to only return Menu Classes configured as Web Bookable.",
+            "in": "query",
+            "name": "webBookable",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "If true this boolean will set the criteria to fetch associated menu for the menu classes.",
+            "in": "query",
+            "name": "includeMenus",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "If true this boolean will set the criteria to only return Menu Classes configured as Inactive.",
+            "in": "query",
+            "name": "inactive",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/cateringMenuClassesInfo"
+                }
+              }
+            },
+            "description": "Response object to fetch Menu Classes.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "CateringMenuClasses not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get menu classes",
+        "tags": [
+          "ResourceConfig"
+        ]
+      }
+    },
+    "/evm/config/v1/hotels/{hotelId}/cateringMenuItemClasses": {
+      "get": {
+        "description": "Get menu item classes for a property. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetCateringMenuItemClasses\u003c/p\u003e \u003cp\u003eThe maximum allowable limit for this API is \u003cstrong\u003e25\u003c/strong\u003e.\u003c/p\u003e",
+        "operationId": "getCateringMenuItemClasses",
+        "parameters": [
+          {
+            "description": "Unique OPERA Hotel Id",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Menu Item class name search filter.",
+            "in": "query",
+            "name": "className",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Defines values for Menu Type",
+            "in": "query",
+            "name": "menuTypes",
+            "schema": {
+              "items": {
+                "enum": [
+                  "Food",
+                  "Beverage"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "Indicates if web bookable.",
+            "in": "query",
+            "name": "webBookable",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "MenuItemClassInfo MenuItemInfo values can be passed as per requirement",
+            "in": "query",
+            "name": "includeMenuItems",
+            "schema": {
+              "default": "true",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "If true this boolean will set the criteria to only return Menu Item Classes configured as Inactive.",
+            "in": "query",
+            "name": "inactive",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/cateringMenuItemClassesInfo"
+                }
+              }
+            },
+            "description": "Response object for retrieving Menu Item Classes.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "CateringMenuItemClasses not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get menu item classes",
+        "tags": [
+          "ResourceConfig"
+        ]
+      }
+    },
+    "/evm/config/v1/hotels/{hotelId}/cateringMenuItems": {
+      "get": {
+        "description": "Get Menu items for a property. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetCateringMenuItems\u003c/p\u003e \u003cp\u003eThe maximum allowable limit for this API is \u003cstrong\u003e200\u003c/strong\u003e.\u003c/p\u003e",
+        "operationId": "getCateringMenuItems",
+        "parameters": [
+          {
+            "description": "Unique OPERA Hotel Id",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Menu item name of string length 30",
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "codes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Article number of Menu Item in Caps",
+            "in": "query",
+            "name": "quickInsertCode",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "listTypeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true this boolean will set the criteria to only return Menu Items configured as Inactive.",
+            "in": "query",
+            "name": "inactive",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "eventTypesCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Fetch instructions that can be used in Fetching Catering Menus Items. SummaryInfo fetchInstruction is used to fetch limited set of Menu Item information required for Menu Items Panel Drawer and DetailsInfo returns detailed information required for Menu Items listing screen.",
+            "in": "query",
+            "name": "fetchInstructions",
+            "schema": {
+              "items": {
+                "enum": [
+                  "SummaryInfo",
+                  "DetailsInfo"
+                ],
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array",
+              "uniqueItems": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/cateringMenuItemsInfo"
+                }
+              }
+            },
+            "description": "Response object for retrieving Menu Items.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "CateringMenuItems not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Menu items",
+        "tags": [
+          "ResourceConfig"
+        ]
+      }
+    },
+    "/evm/config/v1/hotels/{hotelId}/cateringMenus": {
+      "get": {
+        "description": "Retrieve a list of menus for a property. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetCateringMenus\u003c/p\u003e \u003cp\u003eThe maximum allowable limit for this API is \u003cstrong\u003e200\u003c/strong\u003e.\u003c/p\u003e \u003cp\u003eThis API allows a time span of \u003cstrong\u003e90\u003c/strong\u003e days.\u003c/p\u003e",
+        "operationId": "getCateringMenus",
+        "parameters": [
+          {
+            "description": "Unique OPERA Hotel ID",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "in": "query",
+            "name": "menuId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Additional identifying value assigned by the creating system.",
+            "in": "query",
+            "name": "iDExtension",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "in": "query",
+            "name": "idContext",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "in": "query",
+            "name": "menuIDType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "This type holds name of Menu Class.",
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "classNameListCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "eventTypesCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Defines values for Menu Type",
+            "in": "query",
+            "name": "menuTypes",
+            "schema": {
+              "items": {
+                "enum": [
+                  "Food",
+                  "Beverage"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "in": "query",
+            "name": "dietaryListCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true, only Composed Menu's marked as Inactive in Menu Configuration will be returned.",
+            "in": "query",
+            "name": "inactive",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "When selected Only Composed Menu's noted as Multi Choice in Menu Configuration will be returned.",
+            "in": "query",
+            "name": "multiChoice",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Check of Menu if it is web bookable",
+            "in": "query",
+            "name": "webBookable",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "The ending value of the date range.",
+            "in": "query",
+            "name": "end",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The starting value of the date range.",
+            "in": "query",
+            "name": "start",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Fetch instructions that can be used in Catering Menus maintenance.",
+            "in": "query",
+            "name": "fetchInstructions",
+            "schema": {
+              "items": {
+                "enum": [
+                  "Revenue",
+                  "MenuDetails",
+                  "MenuNotes"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/cateringMenusInfo"
+                }
+              }
+            },
+            "description": "Response object to fetch Menu .",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "CateringMenus not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get menus",
+        "tags": [
+          "ResourceConfig"
+        ]
+      }
+    },
+    "/evm/config/v1/hotels/{hotelId}/cateringPackages": {
+      "get": {
+        "description": "Fetch existing Catering Packages for a property. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetCateringPackages\u003c/p\u003e \u003cp\u003eThe maximum allowable limit for this API is \u003cstrong\u003e25\u003c/strong\u003e.\u003c/p\u003e \u003cp\u003eThis API allows a time span of \u003cstrong\u003e90\u003c/strong\u003e days.\u003c/p\u003e",
+        "operationId": "getCateringPackages",
+        "parameters": [
+          {
+            "description": "Unique OPERA Hotel ID",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "packageCode",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Revenue Types for which details are to be fetched.",
+            "in": "query",
+            "name": "description",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Duration for which the event is scheduled.",
+            "in": "query",
+            "name": "duration",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Defines if web booking is allowed.",
+            "in": "query",
+            "name": "webBookable",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "It represents Catering Packages and Templates both.",
+            "in": "query",
+            "name": "pkgTmpltType",
+            "schema": {
+              "enum": [
+                "Packages",
+                "Templates",
+                "Both"
+              ],
+              "type": "string",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "Market Code associated with the price details of the Package.",
+            "in": "query",
+            "name": "marketCode",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Price Code for which details are to be fetched.",
+            "in": "query",
+            "name": "priceCode",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Minimum Attendees.",
+            "in": "query",
+            "name": "minAttendees",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Maximum Attendees.",
+            "in": "query",
+            "name": "maxAttendees",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Selling Date associated with the Price Details.",
+            "in": "query",
+            "name": "sellDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Start date and time of the event for which catering package is scheduled. Uses the hotel's time zone.",
+            "in": "query",
+            "name": "startDateTime",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "End date and time of the event for which catering package is scheduled. Uses the hotel's time zone.",
+            "in": "query",
+            "name": "endDateTime",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Collection of configured Booking Types for the package property.",
+            "in": "query",
+            "name": "bookingType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Fetch instructions that can be used in Catering Packages maintenance.",
+            "in": "query",
+            "name": "fetchInstructions",
+            "schema": {
+              "items": {
+                "enum": [
+                  "PackageInfo",
+                  "Events",
+                  "Resources",
+                  "Pricing",
+                  "Indicators",
+                  "BlockPackageInfo",
+                  "EventNotes"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/cateringPackagesInfo"
+                }
+              }
+            },
+            "description": "Response object to fetch Menu .",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "CateringPackages not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Fetch catering packages for a property.",
+        "tags": [
+          "ResourceConfig"
+        ]
+      }
+    },
+    "/evm/config/v1/hotels/{hotelId}/functionSpaces": {
+      "get": {
+        "description": "This API fetches the configured function spaces of a specific property with possible search criteria of function space code, and space type. The result returns the function spaces that fit the search criteria with details about space name, short name, attributes such as shareable, combo, web bookable, and more. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetFunctionSpaces\u003c/p\u003e",
+        "operationId": "getFunctionSpaces",
+        "parameters": [
+          {
+            "description": "Unique ID of hotel.",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "in": "query",
+            "name": "pageNumber",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A collection of supported sorting for Event Calendar Function Space.",
+            "in": "query",
+            "name": "sortingBy",
+            "schema": {
+              "enum": [
+                "Name",
+                "AttendeeCapacity",
+                "AreaSize",
+                "CustomOrder1",
+                "CustomOrder2",
+                "CustomOrder3"
+              ],
+              "type": "string",
+              "uniqueItems": true
+            }
+          },
+          {
+            "in": "query",
+            "name": "roomCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Room Type where function space belongs to",
+            "in": "query",
+            "name": "roomType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Space Type where function space belongs to",
+            "in": "query",
+            "name": "spaceType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Wild search on Room Code and Function Name.",
+            "in": "query",
+            "name": "functionSpaceWildcard",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "If true, will set the criteria to return Function Spaces configured as web bookable only.",
+            "in": "query",
+            "name": "webBookable",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "floorCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "locationCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "If true this boolean will set the criteria to return Inactive records along with active records.",
+            "in": "query",
+            "name": "includeInactive",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/functionSpacesDetails"
+                }
+              }
+            },
+            "description": "Response object for fetching function spaces summary info at the property level.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "FunctionSpaces not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Function Spaces",
+        "tags": [
+          "HotelConfig"
+        ]
+      }
+    },
+    "/evm/config/v1/hotels/{hotelId}/functionSpaces/{functionSpaceCode}/configurations": {
+      "get": {
+        "description": " Use this  get Function Space detailed information. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetFunctionSpaceConfig\u003c/p\u003e",
+        "operationId": "getFunctionSpaceConfig",
+        "parameters": [
+          {
+            "description": "Unique Code of function space.",
+            "in": "path",
+            "name": "functionSpaceCode",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unique ID of hotel.",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/functionSpaceConfigDetails"
+                }
+              }
+            },
+            "description": "Response object for fetching function space config info.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "FunctionSpaceConfig not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Function Space Configuration",
+        "tags": [
+          "HotelConfig"
+        ]
+      }
+    },
+    "/evm/config/v1/hotels/{hotelId}/inventoryItems": {
+      "get": {
+        "description": "Retrieve a list of Item Inventories that exist for a property.  Examples of Item Inventory in a property could be Crib, Roll Away beds, Microwave etc.  There is typically a quantity configured for each item, such as 5 Roll Away beds.  \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetInventoryItems\u003c/p\u003e \u003cp\u003eThe maximum allowable limit for this API is \u003cstrong\u003e200\u003c/strong\u003e.\u003c/p\u003e \u003cp\u003eThis API allows a time span of \u003cstrong\u003e7\u003c/strong\u003e days.\u003c/p\u003e",
+        "operationId": "getInventoryItems",
+        "parameters": [
+          {
+            "description": "Unique OPERA Hotel code",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Item Class ID which the item belongs to.",
+            "in": "query",
+            "name": "itemClassCode",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The name of Inventory Item.",
+            "in": "query",
+            "name": "itemName",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The code of Inventory Item, also known as Quick Insert.",
+            "in": "query",
+            "name": "itemCode",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "eventTypecodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Flag to indicate whether the item is used for events.",
+            "in": "query",
+            "name": "usedForEvents",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Indicates whether to include Items from Templates or not.",
+            "in": "query",
+            "name": "includeItemsFromTemplates",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Start date and time for the inventory items. Uses the hotel's time zone.",
+            "in": "query",
+            "name": "startDateTime",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "End date and time for the inventory items. Uses the hotel's time zone.",
+            "in": "query",
+            "name": "endDateTime",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/inventoryItems"
+                }
+              }
+            },
+            "description": "Response object to fetch Inventory Items Setup configuration",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "InventoryItems not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Item Inventory",
+        "tags": [
+          "ResourceConfig"
+        ]
+      }
+    },
+    "/evm/config/v1/itemClasses": {
+      "get": {
+        "description": "This API will allow you to fetch all existing Item Classes for a property. Items are categorized into logical entities called Item Classes. Item Classes assist you in filtering when selecting and grouping items on the Banquet Event Order (BEO). For example, you might have an item class for different kinds of audio visual equipment, for floral decorations, for recreational equipment, and so on.  \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetItemClasses\u003c/p\u003e",
+        "operationId": "getItemClasses",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "hotelId",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Codes to be searched.",
+            "in": "query",
+            "name": "itemClassesCode",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Wildcard search on the code.",
+            "in": "query",
+            "name": "wildCard",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Defines values for Item Class Type.",
+            "in": "query",
+            "name": "criteria",
+            "schema": {
+              "enum": [
+                "Reservation",
+                "Events",
+                "Leisure",
+                "ReservationAndEvents",
+                "EventsAndLeisure",
+                "LeisureAndReservation",
+                "ReservationAndEventsAndLeisure"
+              ],
+              "type": "string",
+              "uniqueItems": true
+            },
+            "x-example": "reservation"
+          },
+          {
+            "in": "query",
+            "name": "classId",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/itemClassesInfo"
+                }
+              }
+            },
+            "description": "Response object for fetching item class.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "ItemClasses not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get item classes",
+        "tags": [
+          "ResourceConfig"
+        ]
+      }
+    },
+    "/evm/config/v1/revenueGroups": {
+      "get": {
+        "description": "You can use this API to retrieve all catering revenue group codes. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetRevenueGroups\u003c/p\u003e",
+        "operationId": "getRevenueGroups",
+        "parameters": [
+          {
+            "description": "Determines wether to fetch inactive records or not.",
+            "in": "query",
+            "name": "fetchInactive",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Codes to be searched.",
+            "in": "query",
+            "name": "revenueGroupCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Wildcard search on the code.",
+            "in": "query",
+            "name": "wildCard",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Description of the code.",
+            "in": "query",
+            "name": "description",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Boolean flag to fetch revenue groups with/without revenue types. 'True' indicates including revenue types information for corresponding revenue groups.",
+            "in": "query",
+            "name": "includeRevenueType",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/revenueGroupsInfo"
+                }
+              }
+            },
+            "description": "Response object for fetching Catering Revenue Groups configurations.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "RevenueGroups not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Catering Revenue Groups",
+        "tags": [
+          "ResourceConfig"
+        ]
+      }
+    },
+    "/evm/config/v1/revenueTypes": {
+      "get": {
+        "description": "You can use this API to retrieve all Catering Revenue Type codes configured. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetRevenueTypes\u003c/p\u003e",
+        "operationId": "getRevenueTypes",
+        "parameters": [
+          {
+            "description": "Codes to be searched.",
+            "in": "query",
+            "name": "revenueGroupCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Wildcard search on the code.",
+            "in": "query",
+            "name": "revenueGroupWildCard",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Codes to be searched.",
+            "in": "query",
+            "name": "revenueTypeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Wildcard search on the code.",
+            "in": "query",
+            "name": "revenueTypeWildCard",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "If true this boolean will set the criteria to only return Inactive records.",
+            "in": "query",
+            "name": "includeInactive",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Boolean flag to fetch revenue groups/types with/without associated revenue types/revenue type details. 'True' indicates including revenue types/revenue type details information for corresponding revenue groups/revenue types. (Revenue Type is associated to Revenue groups and Revenue Type details are associated to Revenue Types)",
+            "in": "query",
+            "name": "includeRevenueTypeDetail",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/revenueTypesInfo"
+                }
+              }
+            },
+            "description": "Response object for fetching Revenue Types Setup configurations.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "RevenueTypes not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Catering Revenue Types",
+        "tags": [
+          "ResourceConfig"
+        ]
+      }
+    }
+  }
+}
