@@ -13,8 +13,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/utility"
 	"oxi2ohip/internal/v5report/v5reporttest"
 )
 
@@ -599,7 +601,9 @@ func TestUtilityARLedger(t *testing.T) {
 }
 
 // TestUtilityCompareAR: `utility compare` reads the V5 report, checks the export read-only and
-// prints each report line with what the export and OPERA Cloud hold; a report that does not add
+// prints each report line with what the export and OPERA Cloud hold, then an invoice an earlier
+// run posted that V5 no longer has (phase 62b); compare.json names the files compared by their
+// hashes and when OPERA Cloud was read; the job store stays as it was. A report that does not add
 // up is refused before any OPERA Cloud call.
 func TestUtilityCompareAR(t *testing.T) {
 	var mu sync.Mutex
@@ -624,7 +628,7 @@ func TestUtilityCompareAR(t *testing.T) {
 		fmt.Fprint(w, `{"accountsDetails":[{"accountId":{"id":"4021","type":"AccountId"},"accountNo":"CO001","accountName":"Cloud Name","profileId":{"id":"77"}}]}`)
 	}))
 	mux.HandleFunc("GET /ars/v1/invoicePayments/accounts/4021", count(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"details":[{"invoices":[{"reference":"[Folio No. :1] MIG-AR 41100 ","amount":{"amount":10}}]}]}`)
+		fmt.Fprint(w, `{"details":[{"invoices":[{"reference":"[Folio No. :1] MIG-AR 41100 ","amount":{"amount":10}},{"reference":"[Folio No. :9] MIG-AR 41099 ","amount":{"amount":4}}]}]}`)
 	}))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("unexpected call %s %s", r.Method, r.URL.Path) // nothing is posted
@@ -643,6 +647,10 @@ func TestUtilityCompareAR(t *testing.T) {
 	csvPath := filepath.Join(dir, "AR_Ledger.csv")
 	os.WriteFile(csvPath, []byte("RESORT,ACCOUNT_NO,ACCOUNT_NAME,TRX_DATE,INVOICE_NO,FOLIO_NO,AMOUNT,CURRENCY,OPEN\n"+
 		"AJM,CO001,A,2026-08-12,41100,1,10,THB,10\nAJM,CO001,A,2026-08-12,41101,2,5,THB,5\nAJM,CO999,B,2026-08-12,41102,3,7,THB,7\n"), 0o644)
+	// 41099 was posted by an earlier run and paid in V5 since: neither the report nor the export has it.
+	storePath := filepath.Join(dir, "runs", "store.db")
+	postedInvoice(t, storePath, "CO001/41099", "4021")
+	jobsBefore := storeJobs(t, storePath)
 	report := func(grand string) string {
 		p := filepath.Join(t.TempDir(), "AR Detailed Aging.pdf")
 		err := v5reporttest.WritePDF(p, []v5reporttest.Text{
@@ -668,19 +676,31 @@ func TestUtilityCompareAR(t *testing.T) {
 		code := run(context.Background(), append(base, args...), &stdout, &stderr)
 		return code, stdout.String(), stderr.String()
 	}
-	code, out, errOut := runU("ar-ledger", csvPath, report("23.00"))
+	reportPath, start := report("23.00"), time.Now().UTC().Truncate(time.Second)
+	code, out, errOut := runU("ar-ledger", csvPath, reportPath)
 	var got utilityComparison
 	json.Unmarshal([]byte(out), &got)
 	status := map[string]string{}
 	for _, r := range got.Rows {
 		status[r.Key] = r.Status + "|" + r.Report + "|" + r.CSV + "|" + r.Cloud
 	}
-	want := map[string]string{"41100": "Match|10.00|10.00|10.00", "41101": "CSV differs|6.00|5.00|", "41102": "Not in OPERA Cloud|7.00|7.00|"}
+	want := map[string]string{"41100": "Match|10.00|10.00|10.00", "41101": "CSV differs|6.00|5.00|", "41102": "Not in OPERA Cloud|7.00|7.00|",
+		"41099": "Only in OPERA Cloud|||4.00"}
 	if code != exitProblems || fmt.Sprint(status) != fmt.Sprint(want) {
 		t.Fatalf("exit %d rows %v: %s %s", code, status, out, errOut)
 	}
-	if last := got.Totals[len(got.Totals)-1]; last.Printed != "23.00" || last.CSV != "22.00" || last.Cloud != "10.00" {
+	if last := got.Totals[len(got.Totals)-1]; last.Printed != "23.00" || last.CSV != "22.00" || last.Cloud != "14.00" {
 		t.Errorf("totals %+v", got.Totals)
+	}
+	csvHash, _ := utility.FileHash(csvPath)
+	reportHash, _ := utility.FileHash(reportPath)
+	readAt, err := time.Parse(time.RFC3339, got.ReadAt)
+	if got.CSVFile != csvPath || got.CSVHash != csvHash || got.Report != reportPath || got.ReportHash != reportHash || csvHash == reportHash ||
+		err != nil || readAt.Before(start) || readAt.After(time.Now()) {
+		t.Errorf("files and time %+v (%v)", got, err)
+	}
+	if after := storeJobs(t, storePath); after != jobsBefore {
+		t.Errorf("job store changed:\n%s\nwas\n%s", after, jobsBefore)
 	}
 	b, err := os.ReadFile(filepath.Join(got.Out, "compare.csv"))
 	if err != nil || !strings.Contains(string(b), "CSV differs,CO001,41101") || strings.Contains(string(b), "Guest") {
@@ -697,6 +717,42 @@ func TestUtilityCompareAR(t *testing.T) {
 	if code, _, _ = runU("ar-ledger", csvPath); code != exitError {
 		t.Errorf("missing report: exit %d", code)
 	}
+}
+
+// postedInvoice records an AR invoice as posted by an earlier run on the cloud account dst.
+func postedInvoice(t *testing.T, path, key, dst string) {
+	t.Helper()
+	ctx := context.Background()
+	st, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	j, err := st.Enqueue(ctx, store.EntityARLedger, key, store.StepPosting, "earlier.csv", "h0")
+	if err == nil {
+		j, err = st.Begin(ctx, j)
+	}
+	if err == nil {
+		_, err = st.Done(ctx, j, dst)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// storeJobs prints every job of a store, to see that a command left it as it was.
+func storeJobs(t *testing.T, path string) string {
+	t.Helper()
+	st, err := store.OpenReadOnly(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	jobs, err := st.Jobs(context.Background(), time.Time{}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fmt.Sprintf("%+v", jobs)
 }
 
 // TestUtilityPostLines: a ledger post sends its Ready lines even when other lines are in error

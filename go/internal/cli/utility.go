@@ -229,12 +229,18 @@ func newUtilityKind(kind string, rows []csvin.Row, set *mapping.Set, client *ohi
 	return &roomStatusKind{rows: rows, set: set, client: client, st: st, workers: workers}
 }
 
-// utilityComparison is what `utility compare` prints. Fields are in sorted key order.
+// utilityComparison is what `utility compare` prints. The hashes and the time tell later whether
+// it still holds: another file, or a posting since, makes it out of date (phase 62b). Fields are
+// in sorted key order.
 type utilityComparison struct {
+	CSVFile    string                 `json:"csvFile"`
+	CSVHash    string                 `json:"csvHash"` // SHA-256
 	Currencies []string               `json:"currencies,omitempty"`
 	Kind       string                 `json:"kind"`
 	Out        string                 `json:"out"`    // the run folder
+	ReadAt     string                 `json:"readAt"` // UTC, before the first read of OPERA Cloud
 	Report     string                 `json:"report"` // the report file
+	ReportHash string                 `json:"reportHash"`
 	Rows       []utility.CompareRow   `json:"rows"`
 	Summary    map[string]int         `json:"summary"`
 	Totals     []utility.CompareTotal `json:"totals"`
@@ -242,7 +248,8 @@ type utilityComparison struct {
 
 // runUtilityCompare is `utility compare <ledger kind> <csv> <report.pdf>` (phase 16f): it reads
 // the V5 report, checks the export as `utility check` does (read-only, OPERA Cloud read for every
-// line), and matches each report line with its export line and what OPERA Cloud holds. It writes
+// line), and matches each report line with its export line and what OPERA Cloud holds. For a
+// ledger it also reads what an earlier run posted that V5 no longer has (phase 62b). It writes
 // compare.json and compare.csv in a run folder and exits 1 when a line does not match.
 func runUtilityCompare(ctx context.Context, args []string, g *globals, stdout, stderr io.Writer) int {
 	fail := func(err error) int {
@@ -269,11 +276,19 @@ func runUtilityCompare(ctx context.Context, args []string, g *globals, stdout, s
 	if kind != utility.KindAR && kind != utility.KindDeposit && kind != utility.KindGuest && !rooms {
 		return fail(fmt.Errorf("unknown kind %q (kinds: room-status, ooo-oos, deposit-ledger, guest-ledger, ar-ledger)", kind))
 	}
+	// Hashed before they are read: a file saved again meanwhile then counts as changed.
+	csvHash, err := utility.FileHash(path)
+	if err != nil {
+		return fail(err)
+	}
+	reportHash, err := utility.FileHash(reportPath)
+	if err != nil {
+		return fail(err)
+	}
 	// The report first: a report that does not add up, or of another hotel than the export,
 	// stops before any OPERA Cloud call.
 	var rep *v5report.Report
 	var roomLines []v5report.RoomLine
-	var err error
 	if rooms {
 		if strings.EqualFold(filepath.Ext(reportPath), ".pdf") {
 			return fail(errors.New("room status and OO/OS are checked against the Room Status report as delimited data (.txt), not the PDF"))
@@ -298,6 +313,7 @@ func runUtilityCompare(ctx context.Context, args []string, g *globals, stdout, s
 	if err != nil {
 		return fail(err)
 	}
+	readAt := time.Now().UTC().Format(time.RFC3339)
 	calls := &callLog{stderr: stderr}
 	client, err := connectWith(g, true, calls, stderr)
 	if err != nil {
@@ -316,14 +332,28 @@ func runUtilityCompare(ctx context.Context, args []string, g *globals, stdout, s
 	if _, err := u.check(ctx); err != nil {
 		return fail(err)
 	}
+	in := utility.LeftoverInput{Store: st, Workers: settingsWorkers(g)}
+	if st == nil && !rooms {
+		fmt.Fprintln(stderr, "no job store: money posted by an earlier run that V5 no longer has cannot be looked up")
+	}
 	var c utility.Comparison
+	var left []utility.Leftover
 	switch k := u.(type) {
 	case *arKind:
-		c, err = utility.CompareAR(rep, k.lines)
+		if left, err = utility.LeftoverAR(ctx, k.lines, in, client); err == nil {
+			c, err = utility.CompareAR(rep, k.lines, left...)
+		}
 	case *depositKind:
-		c, err = utility.CompareDeposits(rep, k.lines)
+		if in.KeyColumn, err = keyColumn(g.settings); err != nil {
+			return fail(err)
+		}
+		if left, err = utility.LeftoverDeposits(ctx, k.lines, in, client); err == nil {
+			c, err = utility.CompareDeposits(rep, k.lines, left...)
+		}
 	case *guestKind:
-		c, err = utility.CompareGuest(rep, k.lines)
+		if left, err = utility.LeftoverGuest(ctx, k.lines, in, client); err == nil {
+			c, err = utility.CompareGuest(rep, k.lines, left...)
+		}
 	case *roomStatusKind:
 		c = utility.CompareRoomStatus(roomLines, k.rs, k.set.File("RoomsMapping"), k.cloud)
 	case *oooKind:
@@ -340,7 +370,12 @@ func runUtilityCompare(ctx context.Context, args []string, g *globals, stdout, s
 	if err != nil {
 		abs = reportPath
 	}
-	out := utilityComparison{Currencies: c.Currencies, Kind: kind, Out: dir, Report: abs, Rows: c.Rows, Summary: c.Summary, Totals: c.Totals}
+	csvAbs, err := filepath.Abs(path)
+	if err != nil {
+		csvAbs = path
+	}
+	out := utilityComparison{CSVFile: csvAbs, CSVHash: csvHash, Currencies: c.Currencies, Kind: kind, Out: dir, ReadAt: readAt,
+		Report: abs, ReportHash: reportHash, Rows: c.Rows, Summary: c.Summary, Totals: c.Totals}
 	if out.Rows == nil {
 		out.Rows = []utility.CompareRow{}
 	}

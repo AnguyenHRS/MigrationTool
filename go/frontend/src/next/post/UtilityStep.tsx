@@ -373,7 +373,7 @@ export default function UtilityStep(props: {
         <section className="n-card n-form" style={{ maxWidth: 'none' }}>
           <h2>
             Check against the V5 report
-            <Hint text={rooms ? 'Compares each room of the Room Status report (.txt, taken as printed on the business date) with the CSV file and with OPERA Cloud. Reads only.' : 'Compares each line of the ' + reportTitle[kind] + ' report (PDF) with the CSV file and with OPERA Cloud. Reads only.'} />
+            <Hint text={rooms ? 'Compares each room of the Room Status report (.txt, taken as printed on the business date) with the CSV file and with OPERA Cloud. Reads only.' : 'Compares each line of the ' + reportTitle[kind] + ' report (PDF) with the CSV file and with OPERA Cloud. Also lists money posted earlier that V5 no longer has. Reads only.'} />
           </h2>
           <label>
             V5 report ({reportExt(kind).toUpperCase()})

@@ -12,7 +12,7 @@ first, read back, and never repeat a create blindly. The gaps are at the edges o
 | Before production | Why |
 |---|---|
 | R-01 | Two V5 guests with the same details could become one permanent cloud profile, depending on timing. **Fixed (phase 61b)** |
-| F-06, R-02 | A migration can be marked complete while deposits, guest or AR balances are missing. **R-02 fixed (phase 62a)**; F-06, the Verify gate, is open |
+| F-06, R-02 | A migration can be marked complete while deposits, guest or AR balances are missing. **R-02 fixed (phase 62a)**; F-06, the Verify gate, is open (62c); the comparison it needs is ready (phase 62b) |
 | F-01 to F-05 | In-house guests: check-outs, changes, due-outs and the business date are not enforced |
 | R-13 | The last screen before the post says that no in-house guest will be checked in |
 | R-20 | Records on a rate that is not on sale on the business date were refused. **Fixed for reservations (phase 61a)**; blocks, stays and closings still are |
@@ -526,7 +526,7 @@ No build plan row or decision names an F number, so nobody can see from the plan
 | F-03 | In-house guest left Reserved | **Partly.** Open check-ins block the gate (21d) and 37j lists them. The in-house counts are not compared in the gate |
 | F-04 | Due-out carries the last night's amount | **Open.** `dayUseRate` still sends it |
 | F-05 | V5 business date not compared | **Open for the post.** Availability balance shows both dates; nothing stops a post |
-| F-06 | Gate has no money check | **Open.** The five checks cover reservations, availability, a fresh read and open steps |
+| F-06 | Gate has no money check | **Open.** The five checks cover reservations, availability, a fresh read and open steps. Since phase 62b `utility compare` also lists money that is only in OPERA Cloud; putting it into the gate is phase 62c |
 | F-07 | Guest ledger as one charge code | **Open.** The code's tax set-up is not checked. Oracle asks for a code without generates (section 6.3) |
 | F-08 | Deposits of guests who already arrived | **Open.** Still ignored with a warning (`deposit.go:169`), whatever the amount |
 | F-09 | Reservation loses its card | **Partly.** `postCardNumbers` and `cardBrands` (39a) help; a missing card is still a warning |
@@ -761,7 +761,7 @@ out of order 1–2 Nov 2027 and out of service 5–6 Nov 2027. Room 0109 was set
 1. ~~R-01, two V5 profiles on one cloud profile.~~ Built and proven on UAT (phase 61b).
 2. ~~R-21, the rooms of a longer definite block, and the step that cannot start again.~~ Built and proven on UAT (phase 61c).
 3. ~~R-20, the rate list with every rate, also those not on sale.~~ Built for reservations (phase 61a).
-4. F-06: ledger comparison in the Verify gate (phases 62b and 62c). ~~R-02~~, an amount that changed, is built and proven on UAT
+4. F-06: ledger comparison in the Verify gate (phase 62c; the comparison itself is ready, phase 62b). ~~R-02~~, an amount that changed, is built and proven on UAT
    (phase 62a).
 5. R-13, the business date in the dry run.
 6. R-22 and R-24, then R-04, R-10 and R-11: say when something removed in V5 stays in OPERA Cloud. ~~R-23~~ is built and proven on

@@ -40,8 +40,8 @@ export interface RunOut {
 export const badge: Record<Row['status'], string> = { Ready: 'ok', Changed: 'ok', Done: 'done', Ignore: 'warn', Waiting: 'pending', Error: 'err', Failed: 'err', Differs: 'err' }
 export const order: Row['status'][] = ['Error', 'Failed', 'Differs', 'Ready', 'Changed', 'Waiting', 'Done', 'Ignore']
 
-// One line of `utility compare` (utility.CompareRow in Go): a V5 report line, or a CSV line not on
-// the report. Amounts are signed as the report prints them.
+// One line of `utility compare` (utility.CompareRow in Go): a V5 report line, or a CSV line or
+// money posted earlier (Only in OPERA Cloud) that is not on the report. Amounts are signed as the report prints them.
 export interface CmpRow {
   account?: string
   cloud?: string
@@ -70,7 +70,7 @@ export interface CmpOut {
   summary: Record<string, number>
   totals: CmpTotal[]
 }
-export const cmpOrder = ['Error', 'Missing in CSV', 'CSV differs', 'Cloud differs', 'Only in CSV', 'Not in OPERA Cloud', 'Ignored', 'Match']
+export const cmpOrder = ['Error', 'Missing in CSV', 'CSV differs', 'Cloud differs', 'Only in OPERA Cloud', 'Only in CSV', 'Not in OPERA Cloud', 'Ignored', 'Match']
 export const cmpBadge = (s: string) => (s === 'Match' ? 'ok' : s === 'Ignored' || s === 'Not in OPERA Cloud' ? 'warn' : 'err')
 // The ledgers: they post line by line and have waiting lines.
 export const ledgerKinds = ['ar-ledger', 'deposit-ledger', 'guest-ledger']

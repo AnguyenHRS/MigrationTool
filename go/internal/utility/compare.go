@@ -10,17 +10,18 @@ import (
 
 // Outcomes of a comparison with a V5 report (phase 16f). Error is the check's own Error.
 const (
-	Match        = "Match"              // the report, the CSV and OPERA Cloud agree
-	CSVDiffers   = "CSV differs"        // the export has another amount than the report
-	MissingInCSV = "Missing in CSV"     // on the report, not in the export
-	OnlyInCSV    = "Only in CSV"        // in the export, not on the report
-	NotInCloud   = "Not in OPERA Cloud" // not posted yet (Ready) or its record is not migrated (Waiting)
-	CloudDiffers = "Cloud differs"      // OPERA Cloud holds another amount
-	Ignored      = "Ignored"            // the utility leaves the line out on purpose (warning says why)
+	Match        = "Match"               // the report, the CSV and OPERA Cloud agree
+	CSVDiffers   = "CSV differs"         // the export has another amount than the report
+	MissingInCSV = "Missing in CSV"      // on the report, not in the export
+	OnlyInCSV    = "Only in CSV"         // in the export, not on the report
+	NotInCloud   = "Not in OPERA Cloud"  // not posted yet (Ready) or its record is not migrated (Waiting)
+	CloudDiffers = "Cloud differs"       // OPERA Cloud holds another amount
+	OnlyInCloud  = "Only in OPERA Cloud" // posted by an earlier run, V5 no longer has it (phase 62b)
+	Ignored      = "Ignored"             // the utility leaves the line out on purpose (warning says why)
 )
 
-// CompareRow is one report line (or one CSV line not on the report) and what the export and
-// OPERA Cloud hold for it. Amounts are signed as the report prints them. Fields are in sorted key order.
+// CompareRow is one report line (or a CSV line, or money an earlier run posted, that is not on the
+// report) and what the export and OPERA Cloud hold for it. Amounts are signed as the report prints them. Fields are in sorted key order.
 type CompareRow struct {
 	Account string `json:"account,omitempty"` // AR account number
 	Cloud   string `json:"cloud,omitempty"`
@@ -66,7 +67,8 @@ func (c Comparison) HasDifferences() bool {
 }
 
 // unit is what the export and the check say about one report key: one AR invoice, one deposit,
-// or all folio windows of one guest reservation. Amounts are in the export's sign.
+// or all folio windows of one guest reservation. Amounts are in the export's sign. A unit made
+// of leftovers only is not in the export: its cents are what OPERA Cloud holds.
 type unit struct {
 	account, key, date string // date ISO (AR)
 	cents              int64
@@ -76,6 +78,7 @@ type unit struct {
 	lines              []int
 	currency           string
 	used               bool
+	left               []Leftover // lines of it an earlier run posted that V5 no longer has
 }
 
 // rank orders the check outcomes when the lines of one unit differ: the worst one speaks.
@@ -96,10 +99,84 @@ func (u *unit) merge(r Result, cents int64, cloud *int64) {
 	}
 }
 
+// addLeft adds a line an earlier run posted that V5 no longer has: what OPERA Cloud holds of it
+// counts, as the report's amount stands for all of the unit.
+func (u *unit) addLeft(l Leftover) {
+	u.left = append(u.left, l)
+	if u.cloudID == "" {
+		u.cloudID = l.CloudID
+	}
+	if l.Err != nil {
+		return
+	}
+	c := l.Cents
+	if u.cloud != nil {
+		c += *u.cloud
+	}
+	u.cloud = &c
+}
+
+// unread tells whether OPERA Cloud could not be read for one of the leftovers.
+func (u *unit) unread() bool {
+	for _, l := range u.left {
+		if l.Err != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// leftOnly is the outcome of a unit V5 has nothing of any more: money in OPERA Cloud is a
+// difference; postings that cancel each other out are not, the balance is 0 on both sides.
+func (u *unit) leftOnly() string {
+	switch {
+	case u.unread():
+		return Error
+	case u.cloud != nil && *u.cloud != 0:
+		return OnlyInCloud
+	}
+	return Match
+}
+
+// explain adds the leftovers to the problem of a row, so none of them is counted without a word.
+func (u *unit) explain(row *CompareRow) {
+	var texts []string
+	if row.Problem != "" {
+		texts = append(texts, row.Problem)
+	}
+	for _, l := range u.left {
+		what := "posted by an earlier run"
+		if l.Window != "" {
+			what = "window " + l.Window + " " + what
+			if l.Err == nil {
+				what = fmt.Sprintf("window %s (%s) posted by an earlier run", l.Window, v5report.FormatCents(l.Cents))
+			}
+		}
+		if l.NoKey {
+			what = "RESV_NAME_ID " + l.Key + " (confirmation number not known) " + what
+		}
+		switch {
+		case l.Line > 0:
+			what += ", 0 in the V5 export now"
+		case row.Status != MissingInCSV: // that row says so already
+			what += ", no longer in the V5 export"
+		}
+		if l.Err != nil {
+			what += fmt.Sprintf(", but OPERA Cloud could not be read: %v", l.Err)
+		}
+		texts = append(texts, what)
+	}
+	row.Problem = strings.Join(texts, "; ")
+	if row.Status == OnlyInCloud {
+		row.Problem += ": correct it in OPERA Cloud by hand"
+	}
+}
+
 // CompareAR compares the AR-ledger export, as checked, with the AR Detailed Aging report: an
 // invoice by account and invoice number; a line without an invoice number (an unapplied payment)
-// by account and open balance, the post date breaking a tie.
-func CompareAR(rep *v5report.Report, rows []ARRow) (Comparison, error) {
+// by account and open balance, the post date breaking a tie. left are the invoices an earlier run
+// posted that the export no longer has (LeftoverAR).
+func CompareAR(rep *v5report.Report, rows []ARRow, left ...Leftover) (Comparison, error) {
 	if err := kindIs(rep, v5report.KindAR); err != nil {
 		return Comparison{}, err
 	}
@@ -110,12 +187,13 @@ func CompareAR(rep *v5report.Report, rows []ARRow) (Comparison, error) {
 		u.merge(r.Result, r.Cents, r.CloudCents)
 		us = append(us, u)
 	}
-	return compare(rep, us, 1), nil
+	return compare(rep, us, left, 1), nil
 }
 
 // CompareDeposits compares the deposit-ledger export, as checked, with the Deposit Ledger report
-// by confirmation number. The report prints the deposit paid as a credit (negative).
-func CompareDeposits(rep *v5report.Report, rows []DepositRow) (Comparison, error) {
+// by confirmation number. The report prints the deposit paid as a credit (negative). left are the
+// deposits an earlier run posted that the export no longer has (LeftoverDeposits).
+func CompareDeposits(rep *v5report.Report, rows []DepositRow, left ...Leftover) (Comparison, error) {
 	if err := kindIs(rep, v5report.KindDeposit); err != nil {
 		return Comparison{}, err
 	}
@@ -125,12 +203,14 @@ func CompareDeposits(rep *v5report.Report, rows []DepositRow) (Comparison, error
 		u.merge(r.Result, r.Cents, r.CloudCents)
 		us = append(us, u)
 	}
-	return compare(rep, us, -1), nil
+	return compare(rep, us, left, -1), nil
 }
 
 // CompareGuest compares the guest-ledger export, as checked, with the Guest Ledger report by
 // confirmation number: the report prints one balance per reservation, the export one per window.
-func CompareGuest(rep *v5report.Report, rows []GuestRow) (Comparison, error) {
+// left are the windows an earlier run posted that the export no longer has (LeftoverGuest); they
+// count in the reservation's amount in OPERA Cloud.
+func CompareGuest(rep *v5report.Report, rows []GuestRow, left ...Leftover) (Comparison, error) {
 	if err := kindIs(rep, v5report.KindGuest); err != nil {
 		return Comparison{}, err
 	}
@@ -149,7 +229,7 @@ func CompareGuest(rep *v5report.Report, rows []GuestRow) (Comparison, error) {
 		}
 		u.merge(r.Result, r.Cents, r.CloudCents)
 	}
-	return compare(rep, us, 1), nil
+	return compare(rep, us, left, 1), nil
 }
 
 func kindIs(rep *v5report.Report, kind string) error {
@@ -159,15 +239,47 @@ func kindIs(rep *v5report.Report, kind string) error {
 	return nil
 }
 
-// compare matches the report lines with the units; sign turns the export's amounts into the
-// report's.
-func compare(rep *v5report.Report, us []*unit, sign int64) Comparison {
+// addLeftovers gives each leftover to the export's unit of its key, or to a unit of its own; it
+// returns those units, in order and by key.
+func addLeftovers(idx map[string]*unit, left []Leftover) ([]*unit, map[string]*unit) {
+	var us []*unit
+	own := map[string]*unit{}
+	for _, l := range left {
+		k := l.Account + "|" + l.Key
+		u := idx[k]
+		if u == nil {
+			u = own[k]
+		}
+		if u == nil || l.NoKey {
+			u = &unit{account: l.Account, key: l.Key, date: l.Date, status: Done}
+			us = append(us, u)
+			if !l.NoKey {
+				own[k] = u
+			}
+		}
+		u.addLeft(l)
+	}
+	for _, u := range us {
+		if u.cloud != nil {
+			u.cents = *u.cloud // a report line without an invoice number is found by amount
+		}
+		if u.unread() {
+			u.status = Error
+		}
+	}
+	return us, own
+}
+
+// compare matches the report lines with the units, then with the leftovers the export has no line
+// of; sign turns the export's amounts into the report's.
+func compare(rep *v5report.Report, us []*unit, left []Leftover, sign int64) Comparison {
 	idx := map[string]*unit{}
 	for _, u := range us {
 		if k := u.account + "|" + u.key; u.key != "" && idx[k] == nil {
 			idx[k] = u
 		}
 	}
+	gone, goneIdx := addLeftovers(idx, left)
 	// The same key printed twice (a reservation on two pages) is one line.
 	type line struct {
 		v5report.Entry
@@ -195,22 +307,46 @@ func compare(rep *v5report.Report, us []*unit, sign int64) Comparison {
 		if u != nil && u.used {
 			u = nil // a CSV line matches one report line only
 		}
-		c.Rows = append(c.Rows, compareLine(l.Entry, u, sign))
+		if u != nil {
+			c.Rows = append(c.Rows, compareLine(l.Entry, u, sign))
+			continue
+		}
+		g := goneIdx[l.Account+"|"+l.Key]
+		if l.Key == "" {
+			g = byAmount(gone, l.Entry, sign)
+		}
+		c.Rows = append(c.Rows, notInCSV(l.Entry, g, sign))
 	}
 	for _, u := range us {
-		if !u.used && (u.cents != 0 || u.status == Error) {
-			row := CompareRow{Account: u.account, Key: u.key, Lines: u.lines, CloudID: u.cloudID, CSV: v5report.FormatCents(sign * u.cents),
-				Status: OnlyInCSV, Problem: "in the export, not on the V5 report"}
-			if u.cloud != nil {
-				row.Cloud = v5report.FormatCents(sign * *u.cloud)
-			}
-			c.Rows = append(c.Rows, row)
+		if u.used || (u.cents == 0 && u.status != Error && len(u.left) == 0) {
+			continue
 		}
+		row := CompareRow{Account: u.account, Key: u.key, Lines: u.lines, CloudID: u.cloudID, CSV: v5report.FormatCents(sign * u.cents),
+			Status: OnlyInCSV, Problem: "in the export, not on the V5 report"}
+		if u.cloud != nil {
+			row.Cloud = v5report.FormatCents(sign * *u.cloud)
+		}
+		if u.cents == 0 && u.status != Error { // 0 in V5, posted by an earlier run
+			row.Status, row.Problem = u.leftOnly(), ""
+		}
+		u.explain(&row)
+		c.Rows = append(c.Rows, row)
+	}
+	for _, u := range gone {
+		if u.used {
+			continue
+		}
+		row := CompareRow{Account: u.account, Key: u.key, CloudID: u.cloudID, Status: u.leftOnly()}
+		if u.cloud != nil {
+			row.Cloud = v5report.FormatCents(sign * *u.cloud)
+		}
+		u.explain(&row)
+		c.Rows = append(c.Rows, row)
 	}
 	for _, r := range c.Rows {
 		c.Summary[r.Status]++
 	}
-	c.Totals = totals(rep, us, sign)
+	c.Totals = totals(rep, us, gone, sign)
 	cur := map[string]bool{}
 	for _, u := range us {
 		if u.currency != "" && !cur[u.currency] {
@@ -222,20 +358,45 @@ func compare(rep *v5report.Report, us []*unit, sign int64) Comparison {
 	return c
 }
 
-// compareLine decides one report line against its unit (nil: not in the export).
-func compareLine(e v5report.Entry, u *unit, sign int64) CompareRow {
+// reportRow starts the row of a report line.
+func reportRow(e v5report.Entry) CompareRow {
 	row := CompareRow{Account: e.Account, Key: e.Key, Page: e.Page, Report: v5report.FormatCents(e.Cents)}
 	if e.Key == "" {
 		row.Date = e.Date
 	}
+	return row
+}
+
+// notInCSV decides a report line the export does not have; u is what an earlier run posted of it
+// (nil: nothing).
+func notInCSV(e v5report.Entry, u *unit, sign int64) CompareRow {
+	row := reportRow(e)
+	switch {
+	case e.Cents != 0:
+		row.Status, row.Problem = MissingInCSV, "on the V5 report, not in the export"
+	case u == nil:
+		row.Status, row.Problem = Match, "balance 0: nothing to migrate"
+	default:
+		row.Status = u.leftOnly()
+	}
 	if u == nil {
-		if e.Cents == 0 {
-			row.Status, row.Problem = Match, "balance 0: nothing to migrate"
-		} else {
-			row.Status, row.Problem = MissingInCSV, "on the V5 report, not in the export"
-		}
 		return row
 	}
+	u.used = true
+	if row.Key == "" {
+		row.Key = u.key
+	}
+	row.CloudID = u.cloudID
+	if u.cloud != nil {
+		row.Cloud = v5report.FormatCents(sign * *u.cloud)
+	}
+	u.explain(&row)
+	return row
+}
+
+// compareLine decides one report line against its unit of the export.
+func compareLine(e v5report.Entry, u *unit, sign int64) CompareRow {
+	row := reportRow(e)
 	u.used = true
 	if row.Key == "" {
 		row.Key = u.key
@@ -250,8 +411,10 @@ func compareLine(e v5report.Entry, u *unit, sign int64) CompareRow {
 		row.Status, row.Problem = Error, u.problem
 	case csv != e.Cents:
 		row.Status, row.Problem = CSVDiffers, fmt.Sprintf("the export has %s, the report %s", row.CSV, row.Report)
+	case u.unread():
+		row.Status = Error
 	case u.status == Ignore && csv == 0:
-		row.Status = Match
+		row.Status = u.leftOnly()
 	case u.status == Ignore:
 		row.Status, row.Problem = Ignored, u.problem
 	case u.status == Ready:
@@ -263,6 +426,7 @@ func compareLine(e v5report.Entry, u *unit, sign int64) CompareRow {
 	default:
 		row.Status = Match
 	}
+	u.explain(&row)
 	return row
 }
 
@@ -295,9 +459,10 @@ func isoDate(d string) string {
 	return "20" + p[2] + "-" + p[1] + "-" + p[0]
 }
 
-// totals sums the report, the export and OPERA Cloud: per AR account (report order, then
-// accounts only in the export), and for the whole report.
-func totals(rep *v5report.Report, us []*unit, sign int64) []CompareTotal {
+// totals sums the report, the export and OPERA Cloud: per AR account (report order, then accounts
+// only in the export, then only in OPERA Cloud), and for the whole report. gone are the units the
+// export has no line of: they count for OPERA Cloud only.
+func totals(rep *v5report.Report, us, gone []*unit, sign int64) []CompareTotal {
 	type sums struct {
 		report, csv, cloud, printed int64
 		hasPrinted                  bool
@@ -342,6 +507,15 @@ func totals(rep *v5report.Report, us []*unit, sign int64) []CompareTotal {
 			s := get(u.account)
 			s.csv += sign * u.cents
 			s.cloud += cloud
+		}
+	}
+	for _, u := range gone {
+		if u.cloud == nil {
+			continue
+		}
+		all.cloud += sign * *u.cloud
+		if ar {
+			get(u.account).cloud += sign * *u.cloud
 		}
 	}
 	out := func(acc string, s *sums) CompareTotal {

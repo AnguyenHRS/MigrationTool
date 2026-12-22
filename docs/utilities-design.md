@@ -205,6 +205,21 @@ samples' format) and only break a tie. The reports print no currency: the CSV's 
 shown. Real samples stay in `Newsamples/` (not in git, they hold guest names); tests use masked
 lines and a tiny generated PDF.
 
+**Money only in OPERA Cloud (phase 62b, decisions.md 2026-12-22).** A line posted by an earlier run that V5
+has settled since is in neither the report nor the CSV; the job store still knows it. Every done ledger job whose
+key is not in the CSV, or has 0 there, is read on its `DstID` (`internal/utility/leftover.go`):
+
+| OPERA Cloud has | V5 report | Row |
+| --- | --- | --- |
+| an amount | nothing, or 0 | `Only in OPERA Cloud`, corrected by hand |
+| an amount | an amount | `Missing in CSV`, `CSV differs` or `Cloud differs` as before, with the OPERA Cloud amount |
+| nothing, or 0 | any | no row of its own |
+| not readable | any | `Error` with the reason (`Missing in CSV` keeps its status and adds the reason) |
+
+Guest windows count in their reservation's amount and are named in the text. A deposit's confirmation number comes
+from the reservation's `create` job. `compare.json` keeps the file hashes and `readAt`, so a later check can tell
+whether the comparison still holds.
+
 ### 6b. Room status and OO/OS against the V5 Room Status report (phase 20e)
 `utility compare room-status|ooo-oos <csv> <Room_Status.txt>` (read-only; screens: "V5 report (TXT)" +
 "Check against V5 report"). The report is the V5 Room Status report saved as delimited data: tab-separated,
