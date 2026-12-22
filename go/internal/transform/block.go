@@ -38,7 +38,8 @@ const gridRatesAllocation = "RATES"
 // gridActualAllocation opens rooms for pickup on a block past its start status (phase 59j,
 // decisions.md 2026-12-10, Oracle's "put Block Allocation - Open for Pickup"): after an INITIAL
 // grid alone OPERA showed the rooms but refused reservations on them (BLK01054), also minutes
-// later; after the same nights as ACTUAL they were picked up (UAT HRSSG 168573).
+// later; after the same nights as ACTUAL they were picked up (UAT HRSSG 168573). ACTUAL alone
+// opens a night too (UAT HRSSG 173629, 2026-12-22: 8481297 picked up; its Initial grid stays 0).
 const gridActualAllocation = "ACTUAL"
 
 // DefaultStartStatus: OPERA Cloud creates a block only in a starting status (UAT refused DEF
@@ -165,7 +166,8 @@ func (b *BlockBody) GridRequest(hotelID, blockID string) BlockGridRequest {
 }
 
 // ActualGrid is grid with its INITIAL groups sent as ACTUAL and the RATES groups kept (phase
-// 59j: the second call for the nights a block past its start status gains).
+// 59j: the second call for the nights a block past its start status gains; the only one that
+// OPERA takes where it refuses INITIAL, phase 61c).
 func ActualGrid(grid []BlockGridRoomType) []BlockGridRoomType {
 	var out []BlockGridRoomType
 	for _, rt := range grid {
@@ -187,7 +189,8 @@ func ActualGrid(grid []BlockGridRoomType) []BlockGridRoomType {
 }
 
 // ZeroGrid is an INITIAL grid of 0 rooms on the given nights of each room type: room type ->
-// nights (phase 59j: a shorter block first gives up the rooms of the nights it loses).
+// nights (phase 59j: a shorter block first gives up the rooms of the nights it loses). ActualGrid
+// turns it into ACTUAL.
 func ZeroGrid(nights map[string][]string) []BlockGridRoomType {
 	var out []BlockGridRoomType
 	types := make([]string, 0, len(nights))

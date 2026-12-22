@@ -5,8 +5,10 @@
 // the INITIAL grid alone, reservations on the new night were refused (BLK01054 "There are no more
 // rooms available ... for Block"), also 3 minutes later (8480766); after this body they were
 // picked up (8480764 = 1070091 on 2027-08-18, 8480766 = 1070403 on 2027-08-19). The grid reads
-// (Initial, Actual, Available) look the same before and after it. INITIAL-less (ACTUAL alone) is
-// not tested. One RATES and one ACTUAL entry per room type and night (start = end).
+// (Initial, Actual, Available) look the same before and after it. ACTUAL alone works too, and is the
+// only way where OPERA refuses INITIAL past the start status (BLK00062): UAT HRSSG 2026-12-22, DEF
+// block 173629, night 2027-05-14: accepted, read back as Initial 0, Actual 3, Available 3, and
+// reservation 8481297 = 1093209 was picked up on it (phase 61c). One RATES and one ACTUAL entry per room type and night (start = end).
 // PUT {{HostName}}/blk/v1/hotels/{{RESORT}}/blocks/{{BlockId}}/allocation
 {
   "criteria": {

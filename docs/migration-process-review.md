@@ -16,7 +16,7 @@ first, read back, and never repeat a create blindly. The gaps are at the edges o
 | F-01 to F-05 | In-house guests: check-outs, changes, due-outs and the business date are not enforced |
 | R-13 | The last screen before the post says that no in-house guest will be checked in |
 | R-20 | Records on a rate that is not on sale on the business date were refused. **Fixed for reservations (phase 61a)**; blocks, stays and closings still are |
-| R-21 | A definite block that gets longer in V5 gets nights without rooms, and later runs cannot repair it |
+| R-21 | A definite block that gets longer in V5 gets nights without rooms, and later runs cannot repair it. **Fixed (phase 61c)** |
 | R-22, R-24 | A changed commission is refused every time; a wrong AR type is reported as changed |
 | R-23 | Definite blocks with pickups get a false warning that tells the user to change the block |
 | R-04, R-10, R-11 | Something removed in V5 (a fixed charge, a room type, a closing) stays in OPERA Cloud, and the tool does not say so |
@@ -277,6 +277,14 @@ person must notice and correct it. **Low** = clarity, upkeep or a rare case.
   not tried.
 - **Proposed fix:** (1) send `ACTUAL` without `INITIAL` for new nights past the start status; (2) do it also on a later run
   when the night is empty in OPERA Cloud; (3) let the rates step start again when the rates still differ.
+- **Pickup proven live (run `20261222-152636`):** reservation 8481297 was accepted in the block on 14 May 2027. The night then
+  shows 1 room picked up and 2 left.
+- **Fix built (2026-12-22, phase 61c):** as proposed, but `INITIAL` is still tried first, for hotels where OPERA Cloud takes it. A
+  shorter definite block used the same refused request; it now sends its 0 rooms as `ACTUAL`. Limit: OPERA Cloud's Original
+  figure stays 0 on nights opened with `ACTUAL` alone.
+- **Fix proven live (2026-12-22, runs `20261222-161133` to `-161307`):** the block was made longer, and its new night got 3 rooms at
+  155. The old program then left the next night without rooms and recorded the update as done; the new one repaired it on the
+  unchanged file. The block was made shorter again, and a repeat sent nothing for it.
 
 ### R-22 Medium: a changed commission code is refused for an account the tool created itself
 
@@ -298,7 +306,8 @@ person must notice and correct it. **Low** = clarity, upkeep or a rare case.
   "2027-05-10 DXKB: 1, grid 3 ... set the grid in OPERA Cloud".
 - **Effect:** nothing wrong is sent past the start status, but a user who follows the advice changes a block that is right.
   Definite blocks usually have pickups, so real grid changes are lost among false ones.
-- **Proposed fix:** compare with the block's own grid (`getBlock`, criteria Initial). The tool already reads it for shorter blocks.
+- **Proposed fix:** compare with the block's own grid (`getBlock`), which the tool already reads. Not with Initial alone: it stays
+  0 on nights opened with `ACTUAL` (R-21). Which figure to use needs a check on UAT first.
 
 ### R-24 Medium: an AR type that the hotel does not have is reported as "Changed", but OPERA Cloud ignores it
 
@@ -360,7 +369,7 @@ One row per operation of `docs/ohip-operations.md`: **130 operations, 50 of them
 | rsv | postReservationLinks | POST | yes | 2026-11-14, 20261114-220030, HTTP 201 | 1 / 0 | 2026-11-23 | **proven**, run 20261222-113034, HTTP 201 |
 | blk | postBlock | POST | yes | 2026-12-11, 20261211-130700, HTTP 201 | 33 / 0 |  | **proven**, run 20261222-104907, HTTP 201 (2 calls) |
 | blk | putBlockStatus | PUT | yes | 2026-12-11, 20261211-130700, HTTP 200 | 37 / 1 |  | **proven**, run 20261222-104907, HTTP 200 (3 calls) |
-| blk | putBlockAllocation | PUT | yes | 2026-12-11, 20261211-131913, HTTP 200 | 38 / 0 |  | **proven**, run 20261222-104907, HTTP 200. INITIAL refused for a new night of a DEF block (R-21); ACTUAL alone accepted (hand-made request) |
+| blk | putBlockAllocation | PUT | yes | 2026-12-11, 20261211-131913, HTTP 200 | 38 / 0 |  | **proven**, run 20261222-104907, HTTP 200. INITIAL refused for a new night of a DEF block (R-21); ACTUAL alone accepted, also from the tool (61c) |
 | blk | putBlock | PUT | yes | 2026-12-11, 20261211-131913, HTTP 200 | 10 / 0 |  | **proven**, run 20261222-111117, HTTP 200 (5 calls) |
 | blk | putBlockShift | PUT | yes | 2026-12-11, 20261211-103220, HTTP 200 | 4 / 3 |  | **proven**, run 20261222-111117, HTTP 200 |
 | blk | getBlock | GET | yes | 2026-12-11, 20261211-131913, HTTP 200 | 107 / 0 |  | **proven**, run 20261222-104907, HTTP 200 (23 calls) |
@@ -704,6 +713,8 @@ out of order 1–2 Nov 2027 and out of service 5–6 Nov 2027. Room 0109 was set
 | 8481294 | Reservation 1092956 on RVWTEST, 20–22 Sep 2027, 200 a night (hand-made request for Q9). **Not in the job store** |
 | 8481295 | Reservation 1092493 on TESTSPA, 20–22 Sep 2027, 200 a night (hand-made request for Q9). **Not in the job store** |
 | 8481296 | Reservation 1092505 on TESTSPA, 20–22 Sep 2027, 160 a night, posted by the tool with the R-20 fix; OPERA Cloud attached the rate's spa package |
+| RVA100527X | After the R-21 fix: ends 16 May 2027, 3 rooms a night at 155, one reservation on 14 May |
+| 8481297 | Reservation 1093209 in block RVA100527X, 14–15 May 2027, 155 a night, posted for the R-21 fix |
 | 9481211, 9481212 | Guests "Review Demotwin" 8413664 and 8413666 with the same details, posted for the R-01 fix; permanent, do not merge them |
 
 **Room 0109 is still Inspected and occupied.** It was dirty before the test. The tool refuses to set it back (R-03).
@@ -724,7 +735,7 @@ out of order 1–2 Nov 2027 and out of service 5–6 Nov 2027. Room 0109 was set
 - **Exit code 1 on every run** comes from an earlier test, not from these records: reservation 8480592 waits for a
   block that is full (SBK170527X). Each run tries it again, and 16 more block links wait. In batch C the check-in adds to it.
 - **D2 was not repeated for 8481203:** its file would have reinstated the reservation that batch F had just cancelled.
-- **To clear later in OPERA Cloud:** check out 8481205 (folio balance 1.00) and set room 0109 as you want it; cancel 8481294, 8481295, 8481296, 8481201,
+- **To clear later in OPERA Cloud:** check out 8481205 (folio balance 1.00) and set room 0109 as you want it; cancel 8481294, 8481295, 8481296, 8481297, 8481201,
   8481202
   and 8481204 (return the deposit of 1.00 first); cancel block RVA100527X; close rate RVWTEST and package RVWBF; remove the two
   closings and the two room ranges; clear the balance of AR account RVW1223. The profiles and the stay record stay.
@@ -734,7 +745,7 @@ out of order 1–2 Nov 2027 and out of service 5–6 Nov 2027. Room 0109 was set
 **To fix first (proposed phases, nothing is built):**
 
 1. ~~R-01, two V5 profiles on one cloud profile.~~ Built and proven on UAT (phase 61b).
-2. R-21, the rooms of a longer definite block, and the step that cannot start again.
+2. ~~R-21, the rooms of a longer definite block, and the step that cannot start again.~~ Built and proven on UAT (phase 61c).
 3. ~~R-20, the rate list with every rate, also those not on sale.~~ Built for reservations (phase 61a).
 4. F-06 with R-02: ledger comparison in the Verify gate, and a warning when an amount changed.
 5. R-13, the business date in the dry run.
@@ -753,7 +764,7 @@ out of order 1–2 Nov 2027 and out of service 5–6 Nov 2027. Room 0109 was set
 - **Q8 (F-13)** What should happen to waitlist, prospect and no-show reservations? *Suggestion:* a list for the hotel, no posting.
 - **Q9 (R-20)** Answered and built (phase 61a): reservations are posted with a warning. Do blocks, stays or closings on such a rate
   occur in your hotels? *Suggestion:* only then test them on UAT and extend the fix.
-- **Q10 (R-21)** Answered by the live test: `ACTUAL` without `INITIAL` is accepted. May the fix be built that way? *Suggestion:* yes.
+- **Q10 (R-21)** Answered and built (phase 61c): `ACTUAL` alone where OPERA Cloud refuses `INITIAL`.
 - **Q11** Answered by the live test: HRSSG accepts a check-in only in an Inspected room, not in a Clean one. Should Validate warn
   before the post when the room of an in-house guest is not ready? *Suggestion:* yes.
 - **Q12 (R-24)** Which AR types does the hotel use for migrated accounts? CITY does not exist at HRSSG.

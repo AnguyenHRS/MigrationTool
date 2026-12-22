@@ -37,6 +37,11 @@ type blockUpdateFake struct {
 	gridReads    int
 	// keepRates: the shift keeps the rates (phase 59l; OPERA sets them to 0, UAT 2026-12-11).
 	keepRates bool
+	// Phase 61c: refuseInitial refuses INITIAL past INQ (BLK00062, UAT 2026-12-22), and ACTUAL
+	// alone then opens a night; initialZero holds those nights ("<night> <room type>"), whose
+	// Initial grid stays 0 (UAT 173629).
+	refuseInitial bool
+	initialZero   map[string]bool
 }
 
 func (b *blockUpdateFake) setBlock(id string, item transform.BlockItem) {
@@ -601,8 +606,9 @@ func TestPostBlockLongerStartStatus(t *testing.T) {
 	}
 }
 
-// TestPostBlockShorter: one night shorter in V5: the Initial and Pickup grids of the night the
-// block loses are read, its rooms set to 0 (OPERA refuses the dates otherwise), then the dates.
+// TestPostBlockShorter: one night shorter in V5: the Initial, Actual and Pickup grids of the
+// night the block loses are read, its rooms set to 0 (OPERA refuses the dates otherwise), then
+// the dates. The second grid read looks for nights without rooms (phase 61c).
 func TestPostBlockShorter(t *testing.T) {
 	ctx, _, cloud, opt, id := blockUpdateRun(t)
 	grids := len(cloud.gridBodies)
@@ -610,7 +616,7 @@ func TestPostBlockShorter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Blocks.Updated != 1 || cloud.blkUpd.end[id] != "2026-06-14" || cloud.blkUpd.gridReads != 1 {
+	if res.Blocks.Updated != 1 || cloud.blkUpd.end[id] != "2026-06-14" || cloud.blkUpd.gridReads != 2 {
 		t.Fatalf("counts %+v end %s reads %d %v", res.Blocks, cloud.blkUpd.end[id], cloud.blkUpd.gridReads, errorsOf(res.Problems))
 	}
 	sent := newBodies(cloud, grids)

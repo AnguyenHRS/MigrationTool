@@ -451,6 +451,9 @@ func (f *fakeCloud) SetBlockAllocation(_ context.Context, id string, body []byte
 		return err
 	}
 	b := transform.BlockBody{Grid: req.Criteria.AllocationRoomTypes}
+	if f.blkUpd.refuseInitial && f.blockStatus[id] != "INQ" && strings.Contains(string(body), `"INITIAL"`) {
+		return &ohip.HTTPError{Op: "putBlockAllocation", Status: 400, Detail: "Grid type INITIAL is not allowed for block status O and allocation class REGULAR_BOOKING. Select a valid grid type for that status and class.; BLK00062"}
+	}
 	// Like OPERA, a grid call sets the nights it names and keeps the others (phase 59j sends
 	// the nights a block gains or loses only). ACTUAL nights are recorded apart: OPERA's reads
 	// look the same, only pickup tells them apart (decisions.md 2026-12-10).
@@ -475,6 +478,9 @@ func (f *fakeCloud) SetBlockAllocation(_ context.Context, id string, body []byte
 			}
 			for _, n := range g.RoomAllocationInfo {
 				f.blkUpd.actual = append(f.blkUpd.actual, n.Start+" "+rt.RoomType)
+				if f.blkUpd.refuseInitial {
+					f.openActual(id, rt.RoomType, n.Start, n.Inventory.OnePerson)
+				}
 			}
 		}
 	}
@@ -521,6 +527,20 @@ func (f *fakeCloud) BlockRates(_ context.Context, id string, arrival time.Time, 
 }
 
 // BlockGrid: Initial is the fake's grid, Pickup the reservations picked up (blkUpd.pickup).
+// openActual stores rooms sent as ACTUAL alone (phase 61c); f.mu is held.
+func (f *fakeCloud) openActual(id, roomType, night string, rooms int) {
+	if f.grids[id][roomType] == nil {
+		f.grids[id][roomType] = map[string]int{}
+	}
+	if f.grids[id][roomType][night] == 0 {
+		if f.blkUpd.initialZero == nil {
+			f.blkUpd.initialZero = map[string]bool{}
+		}
+		f.blkUpd.initialZero[night+" "+roomType] = true
+	}
+	f.grids[id][roomType][night] = rooms
+}
+
 func (f *fakeCloud) BlockGrid(_ context.Context, id string, arrival time.Time, nights int, criteria ...string) (map[string]map[string]map[string]int, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -535,6 +555,9 @@ func (f *fakeCloud) BlockGrid(_ context.Context, id string, arrival time.Time, n
 		for rt, g := range src {
 			for n, rooms := range g {
 				if t, _ := time.Parse(time.DateOnly, n); !t.Before(arrival) && t.Before(arrival.AddDate(0, 0, nights)) {
+					if k == "Initial" && f.blkUpd.initialZero[n+" "+rt] {
+						rooms = 0
+					}
 					if out[k][rt] == nil {
 						out[k][rt] = map[string]int{}
 					}

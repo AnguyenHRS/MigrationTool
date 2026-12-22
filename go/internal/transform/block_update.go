@@ -18,8 +18,9 @@ import (
 //     "put Block (v1)" samples: profiles, owners, status and dates are not sent;
 //  4. putBlockAllocation with the V5 grid, while the block is in its start status: past it
 //     OPERA Cloud stores INITIAL rooms but refuses reservations on them (UAT, EAS211125X), so a
-//     changed grid is then a warning; only the nights a longer block gains are sent, INITIAL
-//     then ACTUAL (59j: ACTUAL opens them for pickup);
+//     changed grid is then a warning; only the nights a longer block gains and the nights it
+//     never got rooms on are sent, INITIAL then ACTUAL (59j: ACTUAL opens them for pickup), or
+//     ACTUAL alone where OPERA refuses INITIAL (phase 61c, BLK00062);
 //  5. putBlockStatus when the cloud status is not the V5 one.
 
 // CloudBlock is the block as getBlock returns it.
@@ -169,6 +170,10 @@ type BlockUpdatePlan struct {
 	Status *BlockStatusChange
 	// Start, End are the block's dates after the update.
 	Start, End string
+	// Empty: nights the cloud block has but holds no room on, of any type, while V5 has rooms
+	// (phase 61c: an earlier update moved the end and its rooms were refused). They are opened
+	// like the nights a longer block gains. The caller reads them.
+	Empty map[string]bool
 }
 
 // BlockUpdate plans the update of a cloud block from its V5 version. businessDate: a block
@@ -264,26 +269,26 @@ func (p *BlockUpdatePlan) KeepEnd(body *BlockBody) {
 	p.Grid = gridWithin(body.Grid, p.Start, p.End)
 }
 
-// KeptGrid is the part of the plan's grid on the nights the block had before the update.
+// KeptGrid is the part of the plan's grid on the nights the block had before the update, without
+// the Empty ones.
 func (p *BlockUpdatePlan) KeptGrid() []BlockGridRoomType {
-	if p.Length != nil {
-		if from, n := p.Length.Added(); n > 0 {
-			return gridWithin(p.Grid, p.Start, from)
-		}
-	}
-	return p.Grid
+	return gridNights(p.Grid, func(night string) bool { return !p.opens(night) })
 }
 
-// AddedGrid is the part of the plan's grid on the nights a longer block gains (nil: none).
+// AddedGrid is the part of the plan's grid on the nights to open: those a longer block gains and
+// the Empty ones (nil: none).
 func (p *BlockUpdatePlan) AddedGrid() []BlockGridRoomType {
-	if p.Length == nil {
-		return nil
+	return gridNights(p.Grid, p.opens)
+}
+
+// opens: the update gives this night its first rooms.
+func (p *BlockUpdatePlan) opens(night string) bool {
+	if p.Length != nil {
+		if from, n := p.Length.Added(); n > 0 && night >= from {
+			return true // the grid ends with the block, so every later night is new
+		}
 	}
-	from, n := p.Length.Added()
-	if n == 0 {
-		return nil
-	}
-	return gridWithin(p.Grid, from, addDays(from, n))
+	return p.Empty[night]
 }
 
 // RatesOnly is the RATES group of grid on the given nights (room type -> night), without the
@@ -312,13 +317,18 @@ func RatesOnly(grid []BlockGridRoomType, nights map[string]map[string]bool) []Bl
 
 // gridWithin keeps the grid nights from start (inclusive) to end (exclusive).
 func gridWithin(grid []BlockGridRoomType, start, end string) []BlockGridRoomType {
+	return gridNights(grid, func(night string) bool { return night >= start && (end == "" || night < end) })
+}
+
+// gridNights keeps the grid nights keep accepts (nil: none).
+func gridNights(grid []BlockGridRoomType, keep func(night string) bool) []BlockGridRoomType {
 	var out []BlockGridRoomType
 	for _, rt := range grid {
 		k := BlockGridRoomType{RoomType: rt.RoomType}
 		for _, gd := range rt.AllocationGridDates {
 			g := BlockGridDates{Allocation: gd.Allocation}
 			for _, n := range gd.RoomAllocationInfo {
-				if n.Start >= start && (end == "" || n.Start < end) {
+				if keep(n.Start) {
 					g.RoomAllocationInfo = append(g.RoomAllocationInfo, n)
 				}
 			}
