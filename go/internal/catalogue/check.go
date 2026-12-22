@@ -9,10 +9,22 @@ import (
 
 // CheckMapping is the online `mapping check`: the offline problems plus every cloud code that
 // has V5 codes mapped to it but is not in the file's cloud list, and (when defaults are
-// allowed) a defaultValue missing in the cloud. Files without a cloud list are returned in
-// unchecked, for the caller to mention.
+// allowed) a defaultValue missing in the cloud. A rate that exists but is not on sale is a warning:
+// reservations can use it (phase 61a). Files without a cloud list are returned in unchecked, for
+// the caller to mention.
 func CheckMapping(set *mapping.Set, cat *Catalogue, useDefault bool) (problems []mapping.Problem, unchecked []string) {
 	problems = mapping.CheckOffline(set, useDefault)
+	// missing reports a code the list lacks; what names it in the error.
+	missing := func(file, name, list, code, what string) {
+		if cat.Has(list, code) {
+			return
+		}
+		p := mapping.Problem{File: file, Code: code, Problem: what + " not in the cloud list " + list, Severity: mapping.SeverityError}
+		if rate, off := cat.NotOnSale(name, code); off {
+			p.Problem, p.Severity = NotOnSaleText(rate)+": only reservations can use it", mapping.SeverityWarning
+		}
+		problems = append(problems, p)
+	}
 	for name, f := range set.Files {
 		list, bound := Bindings[name]
 		if !bound || list == "" {
@@ -23,17 +35,25 @@ func CheckMapping(set *mapping.Set, cat *Catalogue, useDefault bool) (problems [
 			if mapping.OnlyExcluded(name, v5s) {
 				continue // a row for codes left out on purpose (phase 29f) is never a problem
 			}
-			if strings.TrimSpace(cloud) != "" && len(v5s) > 0 && !cat.Has(list, cloud) {
-				problems = append(problems, mapping.Problem{File: f.Name, Code: cloud, Problem: "cloud code not in the cloud list " + list, Severity: mapping.SeverityError})
+			if strings.TrimSpace(cloud) != "" && len(v5s) > 0 {
+				missing(f.Name, name, list, cloud, "cloud code")
 			}
 		}
-		if dv := strings.TrimSpace(f.DefaultValue); useDefault && !f.MigrateAsIs && dv != "" && !cat.Has(list, dv) {
-			problems = append(problems, mapping.Problem{File: f.Name, Code: dv, Problem: "defaultValue not in the cloud list " + list, Severity: mapping.SeverityError})
+		if dv := strings.TrimSpace(f.DefaultValue); useDefault && !f.MigrateAsIs && dv != "" {
+			missing(f.Name, name, list, dv, "defaultValue")
 		}
 	}
 	mapping.SortProblems(problems)
 	sort.Strings(unchecked)
 	return problems, unchecked
+}
+
+// NotOnSaleText says that a rate exists but is not on sale, with its sell period when known.
+func NotOnSaleText(rate Item) string {
+	if p := rate.SellPeriod(); p != "" {
+		return mapping.ErrNotOnSale.Error() + " (" + p + ")"
+	}
+	return mapping.ErrNotOnSale.Error()
 }
 
 // Coverage is how many of a mapping file's cloud codes exist in its bound list. The original
@@ -54,8 +74,9 @@ func MappingCoverage(set *mapping.Set, cat *Catalogue) []Coverage {
 			continue
 		}
 		cv := Coverage{File: f.Name, List: list, Keys: len(f.Collection)}
+		exists := cat.Exists(name)
 		for cloud := range f.Collection {
-			if cat.Has(list, cloud) {
+			if exists(cloud) {
 				cv.Found++
 			}
 		}

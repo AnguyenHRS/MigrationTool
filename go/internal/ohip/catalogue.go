@@ -35,11 +35,16 @@ type ListItem struct {
 	// Global is set for preferences only: the template preference's Global flag (available at
 	// all properties). Nil = the template list does not hold the code.
 	Global *bool
+	// SellStart and SellEnd are set for GetRatePlans only: the rate's sell period (yyyy-mm-dd).
+	SellStart, SellEnd string
 }
 
 // packagesLimit is the page size for getPackages, which has no paging parameter. A full
 // page is treated as an error so a list is never cut short silently.
 const packagesLimit = 5000
+
+// ratePlanPageSize is the page size for getRatePlans.
+const ratePlanPageSize = 100
 
 // policyPageSize is the page size for the paged deposit and cancellation policy lists.
 const policyPageSize = 200
@@ -376,6 +381,64 @@ func (c *Client) GetPackages(ctx context.Context) ([]ListItem, error) {
 		}
 	}
 	return out, nil
+}
+
+// GetRatePlans returns every rate plan of the hotel with its sell period, also the ones that are
+// not on sale on the business date, which getRatePlansLOV leaves out (phase 61a). They come only
+// with includeInactive=true. Paging follows hasMore and the next offset of the answer: an offset
+// past the end returns the last page again (UAT HRSSG 2026-12-22). A list shorter than
+// totalResults is an error, so a missing rate is never taken for one that does not exist.
+func (c *Client) GetRatePlans(ctx context.Context) ([]ListItem, error) {
+	const op = "getRatePlans"
+	var out []ListItem
+	seen := map[string]bool{}
+	offset := 0
+	for page := 1; page <= 1000; page++ {
+		at := offset
+		params := &rtp.GetRatePlansParams{HotelId: []string{c.cfg.HotelID}, IncludeInactive: ptr(true), Limit: ptr(ratePlanPageSize), Offset: &at}
+		// Own struct: the generated one is strict about dates and enum values this does not need.
+		var body struct {
+			List struct {
+				HasMore      bool `json:"hasMore"`
+				Offset       *int `json:"offset"`
+				TotalResults *int `json:"totalResults"`
+				Rates        []struct {
+					Code    string `json:"ratePlanCode"`
+					Primary struct {
+						Description struct {
+							Text string `json:"defaultText"`
+						} `json:"description"`
+						Start string `json:"startSellDate"`
+						End   string `json:"endSellDate"`
+					} `json:"primaryDetails"`
+				} `json:"ratePlanShortInfo"`
+			} `json:"ratePlanShortInfoList"`
+		}
+		if err := decode(op, &body)(c.rtp.GetRatePlans(ctx, params)); err != nil {
+			return nil, err
+		}
+		for _, r := range body.List.Rates {
+			if r.Code == "" || seen[r.Code] {
+				continue
+			}
+			seen[r.Code] = true
+			out = append(out, ListItem{Code: r.Code, Description: r.Primary.Description.Text, SellStart: r.Primary.Start, SellEnd: r.Primary.End})
+		}
+		if !body.List.HasMore {
+			if t := body.List.TotalResults; t != nil && len(out) < *t {
+				return nil, fmt.Errorf("%s: %d of %d rates read; the list would be incomplete", op, len(out), *t)
+			}
+			return out, nil
+		}
+		offset += len(body.List.Rates)
+		if n := body.List.Offset; n != nil {
+			offset = *n
+		}
+		if offset <= at {
+			return nil, fmt.Errorf("%s: the next page does not follow offset %d; the list would be incomplete", op, at)
+		}
+	}
+	return nil, fmt.Errorf("%s: more than 1000 pages", op)
 }
 
 // GetCashier looks up one cashier by ID (getCashiers, active only). getListOfValues Cashiers

@@ -111,8 +111,9 @@ const (
 	ListRateCategories            = "rateCategories"
 	ListRateClasses               = "rateClasses"
 	ListRatePlans                 = "ratePlans"
-	ListRelationshipPairs         = "relationshipPairs" // crmcfg profile links, one item per pair (phase 17s)
-	ListRelationships             = "relationships"     // derived from relationshipPairs, never stored
+	ListRatePlansNotOnSale        = "ratePlansNotOnSale" // rates getRatePlansLOV leaves out (phase 61a)
+	ListRelationshipPairs         = "relationshipPairs"  // crmcfg profile links, one item per pair (phase 17s)
+	ListRelationships             = "relationships"      // derived from relationshipPairs, never stored
 	ListReservationStatuses       = "reservationStatuses"
 	ListRevenueBucketCodes        = "revenueBucketCodes" // bucket type PROFILE only
 	ListRevenueBucketTypes        = "revenueBucketTypes"

@@ -2946,6 +2946,65 @@
         },
         "type": "object"
       },
+      "ratePlanShortInfoType": {
+        "description": "The Rate plan code information.",
+        "properties": {
+          "classifications": {
+            "$ref": "#/components/schemas/ratePlanClassificationsType"
+          },
+          "createDateTime": {
+            "description": "Time stamp of the creation.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "creatorId": {
+            "description": "ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "descriptions": {
+            "$ref": "#/components/schemas/ratePlanDescriptionsType"
+          },
+          "discountAllowed": {
+            "description": "Indicates whether the rate plan is allowed to be discounted.",
+            "type": "boolean"
+          },
+          "externalAttributes": {
+            "$ref": "#/components/schemas/ratePlanExternalAttributesType"
+          },
+          "hotelId": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "lastModifierId": {
+            "description": "Identifies the last software system or person to modify a record.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lastModifyDateTime": {
+            "description": "Time stamp of last modification.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "primaryDetails": {
+            "$ref": "#/components/schemas/ratePlanPrimaryDetailsType"
+          },
+          "purgeDate": {
+            "description": "Date an item will be purged from a database (e.g., from a live database to an archive).",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "ratePlanCode": {
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ratePlanTransactionDetailsType": {
         "properties": {
           "advancedPostingRhythms": {
@@ -3248,6 +3307,62 @@
           "StayPattern"
         ],
         "type": "string"
+      },
+      "ratePlansSummary": {
+        "description": "Response object to fetch rate plans summary information.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "masterInfoList": {
+            "description": "Refer to Generic common types document.",
+            "items": {
+              "$ref": "#/components/schemas/masterInfoType"
+            },
+            "type": "array"
+          },
+          "ratePlanShortInfoList": {
+            "description": "List of summary information for the rate plan code.",
+            "properties": {
+              "count": {
+                "description": "Total number of rows returned",
+                "type": "integer"
+              },
+              "hasMore": {
+                "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+                "type": "boolean"
+              },
+              "limit": {
+                "description": "Indicates maximum number of records a Web Service should return.",
+                "type": "integer"
+              },
+              "offset": {
+                "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+                "type": "integer"
+              },
+              "ratePlanShortInfo": {
+                "description": "List of summary information for the rate plan code.",
+                "items": {
+                  "$ref": "#/components/schemas/ratePlanShortInfoType"
+                },
+                "type": "array"
+              },
+              "totalPages": {
+                "description": "Evaluated total page count based on the requested max fetch count.",
+                "type": "integer"
+              },
+              "totalResults": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
       },
       "ratePostingInterval": {
         "description": "Allowed values for rate posting interval. Nightly is default when not provided.",
@@ -5616,6 +5731,264 @@
           }
         },
         "summary": "Get negotiated rate details for given profile",
+        "tags": [
+          "RatePlan"
+        ]
+      }
+    },
+    "/rtp/v1/ratePlans": {
+      "get": {
+        "description": "This API allows you to fetch Rate Plans. API returns only Nightly rates when posting interval is not provided. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetRatePlans\u003c/p\u003e \u003cp\u003eThe maximum allowable limit for this API is \u003cstrong\u003e1000\u003c/strong\u003e.\u003c/p\u003e",
+        "operationId": "getRatePlans",
+        "parameters": [
+          {
+            "description": "Hotel code.",
+            "in": "query",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Indicates whether rate plan short and long information should be included in the fetched results.",
+            "in": "query",
+            "name": "includeRateInformation",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rate Plan code.",
+            "in": "query",
+            "name": "ratePlanCode",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Rate category of the rate plan.",
+            "in": "query",
+            "name": "rateCategory",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Sell date of the rate plan.",
+            "in": "query",
+            "name": "sellDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Display set for the rate plan.",
+            "in": "query",
+            "name": "displaySet",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional posting interval filter. When nothing is provided in this filter then only Nightly rates will be returned",
+            "in": "query",
+            "name": "postingInterval",
+            "schema": {
+              "items": {
+                "enum": [
+                  "Nightly",
+                  "Weekly",
+                  "Monthly",
+                  "All"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "in": "query",
+            "name": "id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Additional identifying value assigned by the creating system.",
+            "in": "query",
+            "name": "idExtension",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "in": "query",
+            "name": "idContext",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A reference to the type of object defined by the UniqueID element. Refer to OpenTravel Code List Unique ID Type (UIT).",
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "attributeName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "orderType",
+            "schema": {
+              "items": {
+                "enum": [
+                  "Asc",
+                  "Desc"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "Include or not include inactive rate codes.",
+            "in": "query",
+            "name": "includeInactive",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Indicates to only fetch rate plans flagged as Day Use.",
+            "in": "query",
+            "name": "dayUseOnly",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Indicates that the Rate Plan is approved for selling.",
+            "in": "query",
+            "name": "approvalStatus",
+            "schema": {
+              "enum": [
+                "NewUnapproved",
+                "ChangedUnapproved",
+                "Rejected",
+                "Approved"
+              ],
+              "type": "string",
+              "uniqueItems": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/ratePlansSummary"
+                }
+              }
+            },
+            "description": "Response object to fetch rate plans summary information.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "RatePlans not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get rate plans",
         "tags": [
           "RatePlan"
         ]

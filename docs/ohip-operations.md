@@ -129,7 +129,8 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/transactionCodes | getTransactionCodesLOV |
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/resortRateClasses | getResortRateClassesLOV |
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/rateCategories | getRateCategoriesLOV |
-| lov | GET /lov/v1/listOfValues/hotels/{hotelId}/ratePlans | getRatePlansLOV |
+| lov | GET /lov/v1/listOfValues/hotels/{hotelId}/ratePlans (only the rates on sale on the business date) | getRatePlansLOV |
+| rtp | GET /rtp/v1/ratePlans?hotelId=&includeInactive=true&limit=100&offset= (phase 61a: every rate with its sell dates; the ones getRatePlansLOV leaves out are the list `ratePlansNotOnSale`. Without `includeInactive=true` it returns only the rates on sale. Paging: `hasMore`, `totalResults` and the next `offset` in `ratePlanShortInfoList`; an offset past the end repeats the last page; UAT HRSSG 2026-12-22: 97 rates, 76 on sale) | getRatePlans |
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/reservationStatusesHotel | getReservationStatusesHotelLOV |
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/paymentTypes | getPaymentTypesLOV |
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/paymentMethods | getPaymentMethodsLOV |

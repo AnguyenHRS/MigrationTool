@@ -593,7 +593,7 @@ func (a *App) MappingFiles() ([]MappingFile, error) {
 		if cat != nil && cat.KnowsList(f.Name) {
 			f.CloudChecked = true
 			f.CloudFound = 0
-			inCloud := cat.InCloud(f.Name)
+			inCloud := cat.Exists(f.Name) // a rate not on sale exists too (phase 61a)
 			for _, e := range d.Collection {
 				// The list's X→Y counts only codes OPERA Cloud has, with or without V5 codes.
 				if inCloud(e.Cloud) {

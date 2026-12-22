@@ -260,7 +260,7 @@ func newCodesWarning(cat *catalogue.Catalogue, b excelmap.Block) (excelmap.Probl
 	if cat == nil || !cat.KnowsList(name) {
 		return excelmap.Problem{}, false
 	}
-	inCloud := cat.InCloud(name)
+	inCloud := cat.Exists(name)
 	var missing []string
 	cellOf := ""
 	for _, c := range b.Cloud {

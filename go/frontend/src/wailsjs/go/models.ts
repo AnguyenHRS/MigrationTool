@@ -29,6 +29,8 @@ export namespace catalogue {
 	    group?: string;
 	    next?: string[];
 	    global?: boolean;
+	    sellStart?: string;
+	    sellEnd?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Item(source);
@@ -41,6 +43,8 @@ export namespace catalogue {
 	        this.group = source["group"];
 	        this.next = source["next"];
 	        this.global = source["global"];
+	        this.sellStart = source["sellStart"];
+	        this.sellEnd = source["sellEnd"];
 	    }
 	}
 

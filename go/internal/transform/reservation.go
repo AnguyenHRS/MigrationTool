@@ -909,7 +909,7 @@ func (b *builder) ratePlan(plan *oxi.RatePlan, opt ReservationOptions) string {
 		v5 = trim(plan.RatePlanCode)
 	}
 	if v5 != "" {
-		return b.code(mapRatePlan, "RatePlan/ratePlanCode", v5, SeverityError)
+		return b.reservationRate("RatePlan/ratePlanCode", v5)
 	}
 	if opt.DefaultRatePlanCode == "" {
 		// Left out of the body, never sent empty (hard rule 1); OPERA Cloud takes it when the hotel
@@ -919,6 +919,22 @@ func (b *builder) ratePlan(plan *oxi.RatePlan, opt ReservationOptions) string {
 	}
 	b.ps.add(SeverityWarning, "RatePlan/ratePlanCode", "", "no rate code: using defaultRatePlanCode "+opt.DefaultRatePlanCode)
 	return opt.DefaultRatePlanCode
+}
+
+// reservationRate resolves a reservation's rate code. A rate that is not on sale on the business
+// date is posted with a warning: OPERA Cloud accepts it (phase 61a, decisions.md 2026-12-22).
+func (b *builder) reservationRate(field, v5 string) string {
+	res, notOnSale, err := b.res.ResolveReservationRate(v5)
+	if err != nil {
+		return b.codeProblem(mapRatePlan, field, v5, SeverityError, err)
+	}
+	if notOnSale != nil {
+		msg := fmt.Sprintf("rate %q: %s; the reservation is posted with it", res.Code, catalogue.NotOnSaleText(*notOnSale))
+		if !slices.Contains(b.ps, Problem{Code: v5, Field: field, Problem: msg, Severity: SeverityWarning}) { // once, not per rate segment
+			b.ps.add(SeverityWarning, field, v5, msg)
+		}
+	}
+	return res.Code
 }
 
 // rates: one row per V5 rate period; a row ends on its last night. Nights before from (the

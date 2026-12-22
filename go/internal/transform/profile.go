@@ -178,15 +178,19 @@ func (b *builder) code(file, field, v5, severity string) string {
 	}
 	c, err := b.res.Code(file, v5)
 	if err != nil {
-		// An excluded code (mapping.Excluded, phase 29f) is left out on purpose: nothing sent,
-		// nothing reported. A mapping row to a real cloud code still wins (resolved above).
-		if errors.Is(err, mapping.ErrUnmapped) && mapping.IsExcluded(file, v5) {
-			return ""
-		}
-		b.ps.add(severity, field, v5, err.Error())
-		return ""
+		return b.codeProblem(file, field, v5, severity, err)
 	}
 	return c
+}
+
+// codeProblem reports a code that did not resolve and returns "": nothing is sent.
+func (b *builder) codeProblem(file, field, v5, severity string, err error) string {
+	// An excluded code (mapping.Excluded, phase 29f) is left out on purpose: nothing sent,
+	// nothing reported. A mapping row to a real cloud code still wins (resolved before).
+	if !errors.Is(err, mapping.ErrUnmapped) || !mapping.IsExcluded(file, v5) {
+		b.ps.add(severity, field, v5, err.Error())
+	}
+	return ""
 }
 
 // language resolves a person's or an address's language. A V5 language goes through

@@ -186,6 +186,52 @@ func TestMappingCodesExcluded(t *testing.T) {
 	}
 }
 
+// TestMappingCodesRateNotOnSale (phase 61a): a rate that OPERA Cloud has but does not sell on the
+// business date resolves, so the Mapping screen does not ask for a mapping that solves nothing.
+func TestMappingCodesRateNotOnSale(t *testing.T) {
+	data := string(mustReadFile(t, "../../../testdata/samples/reservation/28486651.xml"))
+	m := regexp.MustCompile(`<ratePlanCode>([^<]+)</ratePlanCode>`).FindStringSubmatch(data)
+	if m == nil {
+		t.Fatal("sample changed: no rate code")
+	}
+	in, cat := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(in, "28486651.xml"), []byte(strings.ReplaceAll(data, m[0], "<ratePlanCode>ZZPROMO</ratePlanCode>")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(cat, os.DirFS("../../../testdata/catalogue")); err != nil {
+		t.Fatal(err)
+	}
+	rate := func() ExportCode {
+		t.Helper()
+		var out, errOut bytes.Buffer
+		if code := run(context.Background(), []string{"--env", filepath.Join(t.TempDir(), "none.env"),
+			"--mapping", "../../../mapping", "--catalogue", cat, "mapping", "codes", in}, &out, &errOut); code != exitOK {
+			t.Fatalf("exit %d: %s", code, errOut.String())
+		}
+		var got map[string][]ExportCode
+		if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range got["RatePlanMapping.json"] {
+			if e.Code == "ZZPROMO" {
+				return e
+			}
+		}
+		t.Fatalf("ZZPROMO not listed: %+v", got["RatePlanMapping.json"])
+		return ExportCode{}
+	}
+	if e := rate(); e.Cloud != "" || e.Rule != "" {
+		t.Errorf("without the list: %+v", e)
+	}
+	list := `{"items":[{"code":"ZZPROMO","description":"","sellEnd":"2025-03-31","sellStart":"2025-03-01"}],"list":"ratePlansNotOnSale","source":"cloud"}`
+	if err := os.WriteFile(filepath.Join(cat, "ratePlansNotOnSale.json"), []byte(list), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if e := rate(); e.Cloud != "ZZPROMO" || e.Rule != string(mapping.RuleSameCode) {
+		t.Errorf("with the list: %+v", e)
+	}
+}
+
 func keys(m map[string][]ExportCode) []string {
 	var out []string
 	for k := range m {

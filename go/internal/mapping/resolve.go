@@ -15,7 +15,17 @@ var (
 	ErrUnmapped = errors.New("no mapping and not in the cloud catalogue")
 	// ErrAmbiguous: the V5 code is listed under several cloud codes in the file.
 	ErrAmbiguous = errors.New("V5 code listed under several cloud codes")
+	// ErrNotOnSale: the rate exists in OPERA Cloud but is not on sale on the business date, so
+	// only a reservation can use it (phase 61a). It is an ErrUnmapped too (errors.Is): no code
+	// is sent. Its text has no "no mapping", because a mapping does not solve it.
+	ErrNotOnSale error = notOnSale{}
 )
+
+type notOnSale struct{}
+
+func (notOnSale) Error() string { return "the rate exists in OPERA Cloud but is not on sale" }
+
+func (notOnSale) Is(target error) bool { return target == ErrUnmapped }
 
 // Rule names how a code was resolved, for reports.
 type Rule string

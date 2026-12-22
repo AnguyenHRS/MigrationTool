@@ -599,22 +599,22 @@ func (e RateCodeLockStatusType) Valid() bool {
 
 // Defines values for RatePlanApprovalStatusType.
 const (
-	Approved          RatePlanApprovalStatusType = "Approved"
-	ChangedUnapproved RatePlanApprovalStatusType = "ChangedUnapproved"
-	NewUnapproved     RatePlanApprovalStatusType = "NewUnapproved"
-	Rejected          RatePlanApprovalStatusType = "Rejected"
+	RatePlanApprovalStatusTypeApproved          RatePlanApprovalStatusType = "Approved"
+	RatePlanApprovalStatusTypeChangedUnapproved RatePlanApprovalStatusType = "ChangedUnapproved"
+	RatePlanApprovalStatusTypeNewUnapproved     RatePlanApprovalStatusType = "NewUnapproved"
+	RatePlanApprovalStatusTypeRejected          RatePlanApprovalStatusType = "Rejected"
 )
 
 // Valid indicates whether the value is a known member of the RatePlanApprovalStatusType enum.
 func (e RatePlanApprovalStatusType) Valid() bool {
 	switch e {
-	case Approved:
+	case RatePlanApprovalStatusTypeApproved:
 		return true
-	case ChangedUnapproved:
+	case RatePlanApprovalStatusTypeChangedUnapproved:
 		return true
-	case NewUnapproved:
+	case RatePlanApprovalStatusTypeNewUnapproved:
 		return true
-	case Rejected:
+	case RatePlanApprovalStatusTypeRejected:
 		return true
 	default:
 		return false
@@ -644,19 +644,19 @@ func (e RatePlanYieldableType) Valid() bool {
 
 // Defines values for RatePostingInterval.
 const (
-	Monthly RatePostingInterval = "Monthly"
-	Nightly RatePostingInterval = "Nightly"
-	Weekly  RatePostingInterval = "Weekly"
+	RatePostingIntervalMonthly RatePostingInterval = "Monthly"
+	RatePostingIntervalNightly RatePostingInterval = "Nightly"
+	RatePostingIntervalWeekly  RatePostingInterval = "Weekly"
 )
 
 // Valid indicates whether the value is a known member of the RatePostingInterval enum.
 func (e RatePostingInterval) Valid() bool {
 	switch e {
-	case Monthly:
+	case RatePostingIntervalMonthly:
 		return true
-	case Nightly:
+	case RatePostingIntervalNightly:
 		return true
-	case Weekly:
+	case RatePostingIntervalWeekly:
 		return true
 	default:
 		return false
@@ -813,6 +813,72 @@ const (
 func (e GetNegotiatedRatesForGivenProfileParamsFetchInstructions) Valid() bool {
 	switch e {
 	case Discounts:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetRatePlansParamsPostingInterval.
+const (
+	GetRatePlansParamsPostingIntervalAll     GetRatePlansParamsPostingInterval = "All"
+	GetRatePlansParamsPostingIntervalMonthly GetRatePlansParamsPostingInterval = "Monthly"
+	GetRatePlansParamsPostingIntervalNightly GetRatePlansParamsPostingInterval = "Nightly"
+	GetRatePlansParamsPostingIntervalWeekly  GetRatePlansParamsPostingInterval = "Weekly"
+)
+
+// Valid indicates whether the value is a known member of the GetRatePlansParamsPostingInterval enum.
+func (e GetRatePlansParamsPostingInterval) Valid() bool {
+	switch e {
+	case GetRatePlansParamsPostingIntervalAll:
+		return true
+	case GetRatePlansParamsPostingIntervalMonthly:
+		return true
+	case GetRatePlansParamsPostingIntervalNightly:
+		return true
+	case GetRatePlansParamsPostingIntervalWeekly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetRatePlansParamsOrderType.
+const (
+	Asc  GetRatePlansParamsOrderType = "Asc"
+	Desc GetRatePlansParamsOrderType = "Desc"
+)
+
+// Valid indicates whether the value is a known member of the GetRatePlansParamsOrderType enum.
+func (e GetRatePlansParamsOrderType) Valid() bool {
+	switch e {
+	case Asc:
+		return true
+	case Desc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetRatePlansParamsApprovalStatus.
+const (
+	GetRatePlansParamsApprovalStatusApproved          GetRatePlansParamsApprovalStatus = "Approved"
+	GetRatePlansParamsApprovalStatusChangedUnapproved GetRatePlansParamsApprovalStatus = "ChangedUnapproved"
+	GetRatePlansParamsApprovalStatusNewUnapproved     GetRatePlansParamsApprovalStatus = "NewUnapproved"
+	GetRatePlansParamsApprovalStatusRejected          GetRatePlansParamsApprovalStatus = "Rejected"
+)
+
+// Valid indicates whether the value is a known member of the GetRatePlansParamsApprovalStatus enum.
+func (e GetRatePlansParamsApprovalStatus) Valid() bool {
+	switch e {
+	case GetRatePlansParamsApprovalStatusApproved:
+		return true
+	case GetRatePlansParamsApprovalStatusChangedUnapproved:
+		return true
+	case GetRatePlansParamsApprovalStatusNewUnapproved:
+		return true
+	case GetRatePlansParamsApprovalStatusRejected:
 		return true
 	default:
 		return false
@@ -2532,6 +2598,39 @@ type RatePlanSellControlsType struct {
 	MinimumStayThrough *int `json:"minimumStayThrough,omitempty"`
 }
 
+// RatePlanShortInfoType The Rate plan code information.
+type RatePlanShortInfoType struct {
+	Classifications *RatePlanClassificationsType `json:"classifications,omitempty"`
+
+	// CreateDateTime Time stamp of the creation.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// Descriptions Info URL, Short and Long Info details of the rate plan.
+	Descriptions *RatePlanDescriptionsType `json:"descriptions,omitempty"`
+
+	// DiscountAllowed Indicates whether the rate plan is allowed to be discounted.
+	DiscountAllowed    *bool                           `json:"discountAllowed,omitempty"`
+	ExternalAttributes *RatePlanExternalAttributesType `json:"externalAttributes,omitempty"`
+	HotelId            *string                         `json:"hotelId,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// ManagedBy Describes of the Configuration is Managed by Enterprise or Property.
+	ManagedBy      *ManagedByOptions           `json:"managedBy,omitempty"`
+	PrimaryDetails *RatePlanPrimaryDetailsType `json:"primaryDetails,omitempty"`
+
+	// PurgeDate Date an item will be purged from a database (e.g., from a live database to an archive).
+	PurgeDate    *openapi_types.Date `json:"purgeDate,omitempty"`
+	RatePlanCode *string             `json:"ratePlanCode,omitempty"`
+}
+
 // RatePlanTransactionDetailsType defines model for ratePlanTransactionDetailsType.
 type RatePlanTransactionDetailsType struct {
 	// AdvancedPostingRhythms Posting rhythm details for a rate plan containing Buy x Get y functionality.
@@ -2731,6 +2830,41 @@ type RatePlanYieldControlsType struct {
 
 // RatePlanYieldableType Simple type for valid values for Yieldable element for the Rate plan code.
 type RatePlanYieldableType string
+
+// RatePlansSummary Response object to fetch rate plans summary information.
+type RatePlansSummary struct {
+	Links *Links `json:"links,omitempty"`
+
+	// MasterInfoList Refer to Generic common types document.
+	MasterInfoList *[]MasterInfoType `json:"masterInfoList,omitempty"`
+
+	// RatePlanShortInfoList List of summary information for the rate plan code.
+	RatePlanShortInfoList *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// Limit Indicates maximum number of records a Web Service should return.
+		Limit *int `json:"limit,omitempty"`
+
+		// Offset Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.
+		Offset *int `json:"offset,omitempty"`
+
+		// RatePlanShortInfo List of summary information for the rate plan code.
+		RatePlanShortInfo *[]RatePlanShortInfoType `json:"ratePlanShortInfo,omitempty"`
+
+		// TotalPages Evaluated total page count based on the requested max fetch count.
+		TotalPages *int `json:"totalPages,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"ratePlanShortInfoList,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
 
 // RatePostingInterval Allowed values for rate posting interval. Nightly is default when not provided.
 type RatePostingInterval string
@@ -3184,6 +3318,68 @@ type GetNegotiatedRatesForGivenProfileParams struct {
 // GetNegotiatedRatesForGivenProfileParamsFetchInstructions defines parameters for GetNegotiatedRatesForGivenProfile.
 type GetNegotiatedRatesForGivenProfileParamsFetchInstructions string
 
+// GetRatePlansParams defines parameters for GetRatePlans.
+type GetRatePlansParams struct {
+	// HotelId Hotel code.
+	HotelId []string `form:"hotelId" json:"hotelId"`
+
+	// IncludeRateInformation Indicates whether rate plan short and long information should be included in the fetched results.
+	IncludeRateInformation *bool `form:"includeRateInformation,omitempty" json:"includeRateInformation,omitempty"`
+
+	// Limit Indicates maximum number of records a Web Service should return.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// RatePlanCode Rate Plan code.
+	RatePlanCode *[]string `form:"ratePlanCode,omitempty" json:"ratePlanCode,omitempty"`
+
+	// RateCategory Rate category of the rate plan.
+	RateCategory *[]string `form:"rateCategory,omitempty" json:"rateCategory,omitempty"`
+
+	// SellDate Sell date of the rate plan.
+	SellDate *openapi_types.Date `form:"sellDate,omitempty" json:"sellDate,omitempty"`
+
+	// DisplaySet Display set for the rate plan.
+	DisplaySet *string `form:"displaySet,omitempty" json:"displaySet,omitempty"`
+
+	// PostingInterval Optional posting interval filter. When nothing is provided in this filter then only Nightly rates will be returned
+	PostingInterval *[]GetRatePlansParamsPostingInterval `form:"postingInterval,omitempty" json:"postingInterval,omitempty"`
+
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `form:"id,omitempty" json:"id,omitempty"`
+
+	// IdExtension Additional identifying value assigned by the creating system.
+	IdExtension *int `form:"idExtension,omitempty" json:"idExtension,omitempty"`
+
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *string `form:"idContext,omitempty" json:"idContext,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element. Refer to OpenTravel Code List Unique ID Type (UIT).
+	Type          *string                        `form:"type,omitempty" json:"type,omitempty"`
+	AttributeName *[]string                      `form:"attributeName,omitempty" json:"attributeName,omitempty"`
+	OrderType     *[]GetRatePlansParamsOrderType `form:"orderType,omitempty" json:"orderType,omitempty"`
+
+	// IncludeInactive Include or not include inactive rate codes.
+	IncludeInactive *bool `form:"includeInactive,omitempty" json:"includeInactive,omitempty"`
+
+	// DayUseOnly Indicates to only fetch rate plans flagged as Day Use.
+	DayUseOnly *bool `form:"dayUseOnly,omitempty" json:"dayUseOnly,omitempty"`
+
+	// ApprovalStatus Indicates that the Rate Plan is approved for selling.
+	ApprovalStatus *GetRatePlansParamsApprovalStatus `form:"approvalStatus,omitempty" json:"approvalStatus,omitempty"`
+}
+
+// GetRatePlansParamsPostingInterval defines parameters for GetRatePlans.
+type GetRatePlansParamsPostingInterval string
+
+// GetRatePlansParamsOrderType defines parameters for GetRatePlans.
+type GetRatePlansParamsOrderType string
+
+// GetRatePlansParamsApprovalStatus defines parameters for GetRatePlans.
+type GetRatePlansParamsApprovalStatus string
+
 // PostNegotiatedRatesApplicationJSONCharsetUTF8RequestBody defines body for PostNegotiatedRates for application/json;charset=UTF-8 ContentType.
 type PostNegotiatedRatesApplicationJSONCharsetUTF8RequestBody = PostNegotiatedRatesApplicationJSONCharsetUTF8Body
 
@@ -3453,6 +3649,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /rtp/v1/profiles/{profileId}/negotiatedRates (the `GetNegotiatedRatesForGivenProfile` operationId).
 	GetNegotiatedRatesForGivenProfile(ctx context.Context, profileId string, params *GetNegotiatedRatesForGivenProfileParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRatePlans Get rate plans
+	//
+	// This API allows you to fetch Rate Plans. API returns only Nightly rates when posting interval is not provided. <p><strong>OperationId:</strong>getRatePlans</p> <p>The maximum allowable limit for this API is <strong>1000</strong>.</p>
+	//
+	// Corresponds with GET /rtp/v1/ratePlans (the `GetRatePlans` operationId).
+	GetRatePlans(ctx context.Context, params *GetRatePlansParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // PostNegotiatedRatesWithBody Create negotiated rates
@@ -3830,6 +4033,23 @@ func (c *Client) GetPackages(ctx context.Context, params *GetPackagesParams, req
 // Corresponds with GET /rtp/v1/profiles/{profileId}/negotiatedRates (the `GetNegotiatedRatesForGivenProfile` operationId).
 func (c *Client) GetNegotiatedRatesForGivenProfile(ctx context.Context, profileId string, params *GetNegotiatedRatesForGivenProfileParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetNegotiatedRatesForGivenProfileRequest(c.Server, profileId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRatePlans Get rate plans
+//
+// This API allows you to fetch Rate Plans. API returns only Nightly rates when posting interval is not provided. <p><strong>OperationId:</strong>getRatePlans</p> <p>The maximum allowable limit for this API is <strong>1000</strong>.</p>
+//
+// Corresponds with GET /rtp/v1/ratePlans (the `GetRatePlans` operationId).
+func (c *Client) GetRatePlans(ctx context.Context, params *GetRatePlansParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRatePlansRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -5167,6 +5387,264 @@ func NewGetNegotiatedRatesForGivenProfileRequest(server string, profileId string
 	return req, nil
 }
 
+// NewGetRatePlansRequest constructs an http.Request for the GetRatePlans method
+func NewGetRatePlansRequest(server string, params *GetRatePlansParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rtp/v1/ratePlans")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.HotelId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hotelId", params.HotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeRateInformation != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "includeRateInformation", *params.IncludeRateInformation, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RatePlanCode != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ratePlanCode", *params.RatePlanCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RateCategory != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "rateCategory", *params.RateCategory, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SellDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sellDate", *params.SellDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DisplaySet != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "displaySet", *params.DisplaySet, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PostingInterval != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "postingInterval", *params.PostingInterval, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Id != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id", *params.Id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdExtension != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "idExtension", *params.IdExtension, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdContext != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "idContext", *params.IdContext, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Type != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "type", *params.Type, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AttributeName != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "attributeName", *params.AttributeName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OrderType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "orderType", *params.OrderType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeInactive != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "includeInactive", *params.IncludeInactive, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DayUseOnly != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dayUseOnly", *params.DayUseOnly, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ApprovalStatus != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "approvalStatus", *params.ApprovalStatus, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -5399,6 +5877,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /rtp/v1/profiles/{profileId}/negotiatedRates (the `GetNegotiatedRatesForGivenProfile` operationId).
 	GetNegotiatedRatesForGivenProfileWithResponse(ctx context.Context, profileId string, params *GetNegotiatedRatesForGivenProfileParams, reqEditors ...RequestEditorFn) (*GetNegotiatedRatesForGivenProfileResponse, error)
+
+	// GetRatePlansWithResponse Get rate plans
+	//
+	// This API allows you to fetch Rate Plans. API returns only Nightly rates when posting interval is not provided. <p><strong>OperationId:</strong>getRatePlans</p> <p>The maximum allowable limit for this API is <strong>1000</strong>.</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /rtp/v1/ratePlans (the `GetRatePlans` operationId).
+	GetRatePlansWithResponse(ctx context.Context, params *GetRatePlansParams, reqEditors ...RequestEditorFn) (*GetRatePlansResponse, error)
 }
 
 // PostNegotiatedRatesResponse201Headers the declared response headers of an HTTP 201 response for PostNegotiatedRates
@@ -6375,6 +6862,75 @@ func (r GetNegotiatedRatesForGivenProfileResponse) ContentType() string {
 	return ""
 }
 
+// GetRatePlansResponse200Headers the declared response headers of an HTTP 200 response for GetRatePlans
+type GetRatePlansResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetRatePlansResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *RatePlansSummary
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetRatePlansResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetRatePlansResponse) GetApplicationjsonCharsetUTF8200() *RatePlansSummary {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetRatePlansResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetRatePlansResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetRatePlansResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRatePlansResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRatePlansResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRatePlansResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRatePlansResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // PostNegotiatedRatesWithBodyWithResponse Create negotiated rates
 //
 // This API allows you to create negotiated rate for a given profile. <p><strong>OperationId:</strong>postNegotiatedRates</p>
@@ -6688,6 +7244,21 @@ func (c *ClientWithResponses) GetNegotiatedRatesForGivenProfileWithResponse(ctx 
 		return nil, err
 	}
 	return ParseGetNegotiatedRatesForGivenProfileResponse(rsp)
+}
+
+// GetRatePlansWithResponse Get rate plans
+//
+// This API allows you to fetch Rate Plans. API returns only Nightly rates when posting interval is not provided. <p><strong>OperationId:</strong>getRatePlans</p> <p>The maximum allowable limit for this API is <strong>1000</strong>.</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /rtp/v1/ratePlans (the `GetRatePlans` operationId).
+func (c *ClientWithResponses) GetRatePlansWithResponse(ctx context.Context, params *GetRatePlansParams, reqEditors ...RequestEditorFn) (*GetRatePlansResponse, error) {
+	rsp, err := c.GetRatePlans(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRatePlansResponse(rsp)
 }
 
 // ParsePostNegotiatedRatesResponse parses an HTTP response from a PostNegotiatedRatesWithResponse call
@@ -7969,6 +8540,96 @@ func ParseGetNegotiatedRatesForGivenProfileResponse(rsp *http.Response) (*GetNeg
 	switch {
 	case rsp.StatusCode == 200:
 		var headers GetNegotiatedRatesForGivenProfileResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetRatePlansResponse parses an HTTP response from a GetRatePlansWithResponse call
+func ParseGetRatePlansResponse(rsp *http.Response) (*GetRatePlansResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRatePlansResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RatePlansSummary
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetRatePlansResponse200Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

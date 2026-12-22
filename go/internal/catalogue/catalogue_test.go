@@ -62,6 +62,11 @@ func TestFetch(t *testing.T) {
 		{ListRevenueBucketTypes, "ROOM", true},
 		{ListAlertCodes, "VIP", true},
 		{ListVIPStatuses, "VIP1", true},
+		{ListRatePlans, "BAR1", true},
+		{ListRatePlans, "PROMO", false}, // ended: only in the list below (phase 61a)
+		{ListRatePlansNotOnSale, "PROMO", true},
+		{ListRatePlansNotOnSale, "SUMMER", true},
+		{ListRatePlansNotOnSale, "BAR1", false},
 	}
 	for _, tt := range tests {
 		if got := cat.Has(tt.list, tt.code); got != tt.want {

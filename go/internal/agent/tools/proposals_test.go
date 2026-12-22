@@ -55,4 +55,24 @@ func TestProposeNotInCloud(t *testing.T) {
 	if _, err := call(t, env, "propose_mapping", `{"file":"MarketCodesMapping.json","v5":"DPRO","cloud":"NO_SUCH_CODE_X","reason":"x"}`); err == nil || !strings.Contains(err.Error(), "cloud_list") {
 		t.Errorf("a code outside the cloud list: %v", err)
 	}
+
+	// A rate that exists but is not on sale may be proposed: reservations can use it (phase 61a).
+	env.CatalogueDir = t.TempDir()
+	if err := os.CopyFS(env.CatalogueDir, os.DirFS(filepath.Join(repo, "testdata", "catalogue"))); err != nil {
+		t.Fatal(err)
+	}
+	env.MappingDir = t.TempDir()
+	if err := os.WriteFile(filepath.Join(env.MappingDir, "RatePlanMapping.json"), []byte(`{"defaultValue":"","migrateAsIs":false,"collection":{}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rate := `{"file":"RatePlanMapping.json","v5":"OLD","cloud":"ZZPROMO","reason":"x"}`
+	if _, err := call(t, env, "propose_mapping", rate); err == nil || !strings.Contains(err.Error(), "cloud_list") {
+		t.Errorf("a rate the cloud lists do not have: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(env.CatalogueDir, "ratePlansNotOnSale.json"), []byte(`{"items":[{"code":"ZZPROMO","description":"Old promotion","sellEnd":"2025-03-31","sellStart":"2025-03-01"}],"list":"ratePlansNotOnSale","source":"cloud"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := call(t, env, "propose_mapping", rate); err != nil {
+		t.Errorf("a rate not on sale: %v", err)
+	}
 }

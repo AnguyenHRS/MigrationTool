@@ -24,6 +24,22 @@ type Item struct {
 	// available at all properties, so a profile preference must be posted with global true.
 	// Nil = not known (a snapshot written before the flag was read, or no template preference).
 	Global *bool `json:"global,omitempty"`
+	// SellStart and SellEnd are the sell period of a rate in ratePlansNotOnSale (yyyy-mm-dd).
+	SellStart string `json:"sellStart,omitempty"`
+	SellEnd   string `json:"sellEnd,omitempty"`
+}
+
+// SellPeriod is the rate's sell period as text, "" when OPERA Cloud gave no dates.
+func (i Item) SellPeriod() string {
+	switch {
+	case i.SellStart != "" && i.SellEnd != "":
+		return "sell period " + i.SellStart + " to " + i.SellEnd
+	case i.SellStart != "":
+		return "sell period from " + i.SellStart
+	case i.SellEnd != "":
+		return "sell period to " + i.SellEnd
+	}
+	return ""
 }
 
 // Catalogue holds the cloud lists of one run. It is never changed after Fetch or Read, so
@@ -34,6 +50,7 @@ type Catalogue struct {
 	prefs   map[string][]string        // preference code -> groups
 	globals map[string]bool            // "GROUP|CODE" -> Global flag, for the preferences that have one
 	levels  map[string]map[string]bool // membership type -> its levels (empty: not known)
+	offSale map[string]Item            // rate code -> the rate, for rates that exist but are not on sale
 	sources map[string]string          // list -> SourceCloud or SourceMapping
 }
 
@@ -93,6 +110,7 @@ var fetchers = []struct {
 	{ListRelationshipPairs, (*ohip.Client).GetRelationshipPairs}, // phase 17s
 	{ListRateClasses, hotelLOV("getResortRateClassesLOV")},
 	{ListRatePlans, hotelLOV("getRatePlansLOV")},
+	{ListRatePlansNotOnSale, (*ohip.Client).GetRatePlans}, // phase 61a: every rate; Fetch takes out the ones on sale
 	{ListReservationStatuses, hotelLOV("getReservationStatusesHotelLOV")},
 	{ListRevenueBucketCodes, (*ohip.Client).GetProfileRevenueBuckets},
 	{ListRevenueBucketTypes, (*ohip.Client).GetRevenueBucketTypes},
@@ -216,7 +234,7 @@ func Fetch(ctx context.Context, c *ohip.Client) (*Catalogue, error) {
 		}
 		conv := make([]Item, 0, len(items))
 		for _, it := range items {
-			conv = append(conv, Item{Code: it.Code, Description: it.Description, Group: it.Group, Next: it.Next, Global: it.Global})
+			conv = append(conv, Item{Code: it.Code, Description: it.Description, Group: it.Group, Next: it.Next, Global: it.Global, SellStart: it.SellStart, SellEnd: it.SellEnd})
 		}
 		lists[f.list] = conv
 		progress.Report(ctx, progress.Lists, i+1, total)
@@ -227,6 +245,7 @@ func Fetch(ctx context.Context, c *ohip.Client) (*Catalogue, error) {
 	}
 	progress.Report(ctx, progress.Lists, total, total)
 	lists[ListMembershipLevels] = levels
+	lists[ListRatePlansNotOnSale] = without(lists[ListRatePlansNotOnSale], lists[ListRatePlans])
 	seen := map[string]bool{}
 	for _, it := range lists[ListPreferences] {
 		if it.Group != "" && !seen[it.Group] {
@@ -241,9 +260,24 @@ func Fetch(ctx context.Context, c *ohip.Client) (*Catalogue, error) {
 	return build(lists, sources), nil
 }
 
+// without returns the items whose code is not in taken.
+func without(items, taken []Item) []Item {
+	in := map[string]bool{}
+	for _, it := range taken {
+		in[it.Code] = true
+	}
+	out := []Item{}
+	for _, it := range items {
+		if !in[it.Code] {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
 // build sorts and indexes the lists and records each preference code's groups.
 func build(lists map[string][]Item, sources map[string]string) *Catalogue {
-	c := &Catalogue{lists: map[string][]Item{}, index: map[string]map[string]bool{}, prefs: map[string][]string{}, globals: map[string]bool{}, levels: map[string]map[string]bool{}, sources: sources}
+	c := &Catalogue{lists: map[string][]Item{}, index: map[string]map[string]bool{}, prefs: map[string][]string{}, globals: map[string]bool{}, levels: map[string]map[string]bool{}, offSale: map[string]Item{}, sources: sources}
 	for name, items := range lists {
 		c.lists[name] = dedupe(items)
 		idx := map[string]bool{}
@@ -251,6 +285,11 @@ func build(lists map[string][]Item, sources map[string]string) *Catalogue {
 			idx[it.Code] = true
 		}
 		c.index[name] = idx
+	}
+	for _, it := range c.lists[ListRatePlansNotOnSale] {
+		if !c.Has(ListRatePlans, it.Code) { // on sale wins
+			c.offSale[it.Code] = it
+		}
 	}
 	// Each preference also as GROUP|CODE, the keys of HotelPreferencesPairMapping. Derived here,
 	// so a snapshot written before the pair file existed has them too.
@@ -415,6 +454,30 @@ func (c *Catalogue) InCloud(mappingFile string) func(string) bool {
 	return func(code string) bool { return c.Has(list, code) }
 }
 
+// NotOnSale returns the rate of a code that exists in OPERA Cloud but is not on sale on the
+// business date, for the rate mapping file (phase 61a). OPERA Cloud takes a reservation on such a
+// rate; nothing else is proven, so InCloud stays false for it.
+func (c *Catalogue) NotOnSale(mappingFile, code string) (Item, bool) {
+	if Bindings[trimJSON(mappingFile)] != ListRatePlans {
+		return Item{}, false
+	}
+	it, ok := c.offSale[code]
+	return it, ok
+}
+
+// Exists is InCloud that also accepts a rate not on sale: the code exists in OPERA Cloud,
+// whether every record may use it or not.
+func (c *Catalogue) Exists(mappingFile string) func(string) bool {
+	in := c.InCloud(mappingFile)
+	if in == nil {
+		return nil
+	}
+	return func(code string) bool {
+		_, off := c.NotOnSale(mappingFile, code)
+		return off || in(code)
+	}
+}
+
 // KnowsList reports whether the catalogue holds the cloud list of a mapping file, so a code
 // missing from it is really missing (a snapshot without the list proves nothing).
 func (c *Catalogue) KnowsList(mappingFile string) bool {
@@ -430,11 +493,25 @@ func trimJSON(name string) string {
 }
 
 // Items returns the cloud list of a mapping file (name with or without .json), for the
-// mapping editor; nil when the file has no cloud list or the catalogue lacks it.
+// mapping editor; nil when the file has no cloud list or the catalogue lacks it. The rates not on
+// sale come last, their description saying so.
 func (c *Catalogue) Items(mappingFile string) []Item {
 	list := Bindings[trimJSON(mappingFile)]
 	if list == "" {
 		return nil
 	}
-	return append([]Item(nil), c.lists[list]...)
+	out := append([]Item(nil), c.lists[list]...)
+	if list == ListRatePlans {
+		for _, it := range c.lists[ListRatePlansNotOnSale] {
+			if _, off := c.NotOnSale(mappingFile, it.Code); !off {
+				continue
+			}
+			note := "not on sale"
+			if p := it.SellPeriod(); p != "" {
+				note += ", " + p
+			}
+			out = append(out, Item{Code: it.Code, Description: strings.TrimSpace(it.Description + " (" + note + ")")})
+		}
+	}
+	return out
 }

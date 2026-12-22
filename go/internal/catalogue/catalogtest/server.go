@@ -225,6 +225,20 @@ func (s *Server) Handler() http.Handler {
 				// UAT's date format, not RFC 3339: must not break the list.
 				"deadline": map[string]any{"absoluteDeadline": "2023-02-17 16:00:00.0"}}}}}}}
 	})
+	route("GET /rtp/v1/ratePlans", func(r *http.Request) any {
+		// Without includeInactive only the rates on sale, as UAT; PROMO has ended, SUMMER has
+		// not started (phase 61a).
+		var rates []map[string]any
+		for _, c := range Hotel["ratePlans"] {
+			rates = append(rates, map[string]any{"ratePlanCode": c, "primaryDetails": map[string]any{"startSellDate": "2020-01-01", "endSellDate": "2050-12-31"}})
+		}
+		if r.URL.Query().Get("includeInactive") == "true" {
+			rates = append(rates,
+				map[string]any{"ratePlanCode": "PROMO", "primaryDetails": map[string]any{"description": map[string]any{"defaultText": "Old promotion"}, "startSellDate": "2025-03-01", "endSellDate": "2025-03-31"}},
+				map[string]any{"ratePlanCode": "SUMMER", "primaryDetails": map[string]any{"startSellDate": "2030-06-01"}})
+		}
+		return map[string]any{"ratePlanShortInfoList": map[string]any{"hasMore": false, "totalResults": len(rates), "offset": 100, "limit": 100, "ratePlanShortInfo": rates}}
+	})
 	route("GET /rtp/v1/packages", func(*http.Request) any {
 		return map[string]any{"packageCodesList": map[string]any{"hasMore": false, "packageCodes": []map[string]any{
 			{"hotelId": HotelID, "packageCodeInfo": []map[string]any{{"code": "BRKF", "description": "Breakfast"}}}}}}

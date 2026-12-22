@@ -23,6 +23,9 @@ func (c *Catalogue) Write(dir string) error {
 		return err
 	}
 	for _, name := range ListNames() {
+		if c.sources[name] == "" && laterLists[name] {
+			continue // read from a snapshot older than the list: still not known
+		}
 		items := c.lists[name]
 		if items == nil {
 			items = []Item{}
@@ -42,7 +45,7 @@ func (c *Catalogue) Write(dir string) error {
 // silently turn valid codes into "missing in the cloud".
 // laterLists were added after snapshots were first taken; an older snapshot lacks them until
 // the cloud lists are loaded again.
-var laterLists = map[string]bool{ListCancellationReasons: true, ListRevenueBucketCodes: true, ListOutOfOrderReasons: true, ListKeywordTypes: true, ListNoteTypesProfile: true, ListRelationshipPairs: true, ListBankAccounts: true, ListNoteTypesBlock: true, ListNoteLocationsReservation: true, ListDiscountReasons: true, ListBlockCancellationReasons: true}
+var laterLists = map[string]bool{ListCancellationReasons: true, ListRevenueBucketCodes: true, ListOutOfOrderReasons: true, ListKeywordTypes: true, ListNoteTypesProfile: true, ListRelationshipPairs: true, ListBankAccounts: true, ListNoteTypesBlock: true, ListNoteLocationsReservation: true, ListDiscountReasons: true, ListBlockCancellationReasons: true, ListRatePlansNotOnSale: true}
 
 func Read(dir string) (*Catalogue, error) {
 	lists := map[string][]Item{}

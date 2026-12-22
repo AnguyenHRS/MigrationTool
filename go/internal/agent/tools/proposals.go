@@ -130,7 +130,7 @@ func proposeMapping(_ context.Context, env Env, in map[string]any) (string, erro
 	}
 	v5, cloud := s(in, "v5"), s(in, "cloud")
 	if env.CatalogueDir != "" {
-		if cat, err := catalogue.Read(env.CatalogueDir); err == nil && cat.KnowsList(file) && !cat.InCloud(file)(cloud) {
+		if cat, err := catalogue.Read(env.CatalogueDir); err == nil && cat.KnowsList(file) && !cat.Exists(file)(cloud) {
 			return "", fmt.Errorf("%s is not in the OPERA Cloud list of %s: pick a code from cloud_list", cloud, file)
 		}
 	}

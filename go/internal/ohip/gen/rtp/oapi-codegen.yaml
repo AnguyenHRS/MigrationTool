@@ -13,6 +13,7 @@ output-options:
     - getPackages
     - getRatePlan
     - getRatePlanSchedules
+    - getRatePlans
     - postNegotiatedRates
     - postPackage
     - postRatePlan

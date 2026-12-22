@@ -788,6 +788,9 @@ func TestMappingFilesNotInCloud(t *testing.T) {
 	dir := filepath.Join(root, "runs", "mapping-x")
 	os.MkdirAll(dir, 0o755)
 	os.WriteFile(filepath.Join(dir, "MarketCodesMapping.json"), []byte(`{"defaultValue":"","migrateAsIs":false,"collection":{"LEI":["L"],"GONE":["X"],"EMPTY":[]}}`), 0o644)
+	// A rate OPERA Cloud has but does not sell on the business date is not "Not found" (phase 61a).
+	os.WriteFile(filepath.Join(cat, "ratePlansNotOnSale.json"), []byte(`{"items":[{"code":"ZZPROMO","description":"Old promotion","sellEnd":"2025-03-31","sellStart":"2025-03-01"}],"list":"ratePlansNotOnSale","source":"cloud"}`), 0o644)
+	os.WriteFile(filepath.Join(dir, "RatePlanMapping.json"), []byte(`{"defaultValue":"","migrateAsIs":false,"collection":{"ZZPROMO":["OLD"],"GONE":["X"]}}`), 0o644)
 	os.WriteFile(filepath.Join(dir, "BookingMediumMapping.json"), []byte(`{"defaultValue":"DEFAULT","migrateAsIs":false,"collection":{"WEB":["W"]}}`), 0o644)
 	p := a.Paths()
 	p.Mapping, p.Catalogue = "runs/mapping-x", "catalogue"
@@ -804,6 +807,16 @@ func TestMappingFilesNotInCloud(t *testing.T) {
 	}
 	if m := got["MarketCodesMapping.json"]; !m.CloudChecked || m.NotInCloud != 1 || m.CloudCodes != 3 || m.CloudFound != 1 {
 		t.Errorf("market codes %+v", m)
+	}
+	if m := got["RatePlanMapping.json"]; !m.CloudChecked || m.NotInCloud != 1 || m.CloudFound != 1 {
+		t.Errorf("rates %+v", m)
+	}
+	doc, err := a.ReadMapping("RatePlanMapping.json")
+	if err != nil || len(doc.Cloud) == 0 {
+		t.Fatalf("rate mapping: %d cloud codes, %v", len(doc.Cloud), err)
+	}
+	if last := doc.Cloud[len(doc.Cloud)-1]; last.Code != "ZZPROMO" || last.Description != "Old promotion (not on sale, sell period 2025-03-01 to 2025-03-31)" {
+		t.Errorf("the editor's list ends with %+v", last)
 	}
 	// Listed holds the V5 codes of every row, the Not found one too (X): the Map step counts a
 	// listed code by its row only, never again as an export code that does not resolve.
@@ -1241,9 +1254,13 @@ func TestNewCodesWarning(t *testing.T) {
 		os.WriteFile(filepath.Join(dir, filepath.Base(f)), b, 0o644)
 	}
 	os.WriteFile(filepath.Join(dir, "marketCodes.json"), []byte(`{"items": [{"code": "LEI", "description": ""}], "list": "marketCodes", "source": "cloud"}`), 0o644)
+	os.WriteFile(filepath.Join(dir, "ratePlansNotOnSale.json"), []byte(`{"items":[{"code":"ZZPROMO","description":"Old promotion","sellEnd":"2025-03-31","sellStart":"2025-03-01"}],"list":"ratePlansNotOnSale","source":"cloud"}`), 0o644)
 	cat, err := catalogue.Read(dir)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if w, ok := newCodesWarning(cat, excelmap.Block{File: "RatePlanMapping", Cloud: []excelmap.Code{{Code: "ZZPROMO"}}}); ok {
+		t.Errorf("a rate not on sale exists, got %+v", w)
 	}
 	b := excelmap.Block{File: "MarketCodesMapping", Cloud: []excelmap.Code{{Code: "LEI", Cell: "F11"}, {Code: "NEW1", Cell: "F12"}, {Code: "NEW2", Cell: "F13"}}}
 	w, ok := newCodesWarning(cat, b)

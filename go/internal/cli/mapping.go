@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -159,6 +160,11 @@ func runMappingCodes(ctx context.Context, args []string, g *globals, stdout, std
 		list := make([]ExportCode, 0, len(codes))
 		for code, n := range codes {
 			res, err := plain.Resolve(file, code)
+			if errors.Is(err, mapping.ErrNotOnSale) {
+				// A reservation can use the rate, so it needs no mapping. Another record that
+				// uses it is an error in validate, which says why.
+				res, _, err = plain.ResolveReservationRate(code)
+			}
 			if err != nil {
 				res = mapping.Result{}
 			}
