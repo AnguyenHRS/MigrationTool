@@ -1178,7 +1178,9 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 		}
 	default:
 		// Two V5 profiles with one identity must not search and create at the same time, or
-		// both would find nothing and create two cloud profiles. The second one then matches.
+		// the second could take the profile the first has just created: it is known as the
+		// first's only once the first's cloud ID is in the job store, before the unlock. The
+		// second then creates its own (one V5 ID, one cloud profile; phase 61b, R-01).
 		unlock := locks.lock(matchKey(details))
 		var id string
 		p.out.profile, id = p.createProfile(ctx, j, body, details)
@@ -1304,7 +1306,7 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 			return outFailed, ""
 		}
 		var matches, others []candidate
-		var stampedOthers []string // identity matches that carry another V5 ID's stamp (phase 48)
+		var taken []string // identity matches that belong to another V5 profile (phases 48, 61b)
 		stamped, err := p.findStamped(ctx, d.ProfileType)
 		if err == nil && len(stamped) > 0 {
 			if len(stamped) > 1 {
@@ -1313,10 +1315,10 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 			matches = stamped[:1]
 		} else if err == nil {
 			matches, others, err = p.findMatches(ctx, id)
-			if err == nil && p.opt.StampType != "" {
-				// Stamp first, then the strict identity match among unstamped profiles only (user,
-				// 2026-11-29): a profile stamped with another V5 ID is that V5 profile's.
-				matches, stampedOthers, err = p.unstamped(ctx, matches)
+			if err == nil {
+				// Stamp first, then the strict identity match among the profiles that belong to no
+				// other V5 profile (user, 2026-11-29; without the stamp too, user 2026-12-22).
+				matches, taken, err = p.unclaimed(ctx, matches)
 			}
 		}
 		if err == nil && len(matches) > 1 {
@@ -1357,8 +1359,8 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 			if len(others) > 0 {
 				p.issue(transform.SeverityWarning, "", "", fmt.Sprintf("created beside %d cloud profile(s) found by the same search that differ in an identity field: %s", len(others), idList(others)))
 			}
-			if len(stampedOthers) > 0 {
-				p.issue(transform.SeverityWarning, "", "", fmt.Sprintf("created beside %d cloud profile(s) with the same details that carry the V5 ID stamp of another V5 profile: %s", len(stampedOthers), strings.Join(stampedOthers, ", ")))
+			if len(taken) > 0 {
+				p.issue(transform.SeverityWarning, "", "", fmt.Sprintf("created beside %d cloud profile(s) with the same details that belong to another V5 profile: %s", len(taken), strings.Join(taken, ", ")))
 			}
 			cloudID, err := p.opt.Cloud.CreateProfile(ctx, body.Operation(), raw)
 			switch {
@@ -1419,11 +1421,26 @@ func (p *poster) findMatches(ctx context.Context, id identity) (matches, others 
 	return matches, others, nil
 }
 
-// unstamped keeps the identity matches without a stamp of the stamp type (phase 48); one that
-// carries another V5 ID's stamp goes to stamped, named with its stamp. One that carries this
-// V5 ID's stamp (the stamp search missed it) stays a match.
-func (p *poster) unstamped(ctx context.Context, matches []candidate) (keep []candidate, stamped []string, err error) {
+// unclaimed keeps the identity matches that belong to no other V5 profile; the others go to
+// taken, named with their V5 profile. A match is taken when another V5 profile's create in this
+// job store holds its cloud ID (phase 61b: its stamp comes in a later step, which can fail, so
+// the stamp alone does not tell), or, with the stamp on, when it carries another V5 ID's stamp
+// (phase 48: also covers another job store). One that carries this V5 ID's stamp (the stamp
+// search missed it) stays a match.
+func (p *poster) unclaimed(ctx context.Context, matches []candidate) (keep []candidate, taken []string, err error) {
 	for _, m := range matches {
+		v5, err := sharedInStore(ctx, p.opt.Store, p.src.v5, m.id)
+		if err != nil {
+			return nil, nil, fmt.Errorf("job store: V5 profiles of cloud profile %s: %w", m.id, err)
+		}
+		if len(v5) > 0 {
+			taken = append(taken, m.id+" (V5 profile "+strings.Join(v5, ", ")+" in the job store)")
+			continue
+		}
+		if p.opt.StampType == "" {
+			keep = append(keep, m)
+			continue
+		}
 		ks, err := p.opt.Cloud.ProfileKeywords(ctx, m.id)
 		if err != nil {
 			return nil, nil, fmt.Errorf("keywords of profile %s: %w", m.id, err)
@@ -1432,12 +1449,12 @@ func (p *poster) unstamped(ctx context.Context, matches []candidate) (keep []can
 			return strings.EqualFold(k.Type, p.opt.StampType) && strings.TrimSpace(k.Keyword) == p.src.v5
 		})
 		if v, ok := hasStampType(ks, p.opt.StampType); ok && !own {
-			stamped = append(stamped, m.id+" ("+p.opt.StampType+"="+v+")")
+			taken = append(taken, m.id+" ("+p.opt.StampType+"="+v+")")
 			continue
 		}
 		keep = append(keep, m)
 	}
-	return keep, stamped, nil
+	return keep, taken, nil
 }
 
 // findStamped returns the cloud profiles that carry this profile's V5 ID stamp (phase 22b),

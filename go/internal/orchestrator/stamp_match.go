@@ -11,8 +11,9 @@ import (
 
 // Phase 48 (user, 2026-11-28/29): with the V5 ID stamp on (setting v5IdKeywordType) a profile
 // is found by its stamp first, then by the strict identity match among cloud profiles without a
-// stamp. A cloud profile this job store did not create is updated add-only ("first hotel wins");
-// one it created keeps the whole-record update of 19b.
+// stamp that no other V5 profile of the job store holds (phase 61b, also with the stamp off).
+// A cloud profile this job store did not create is updated add-only ("first hotel wins"); one it
+// created keeps the whole-record update of 19b.
 
 // createdHere reports whether this job store created the cloud profile of done create job j
 // (user, 2026-11-29): a job marked matched did not; an unmarked one (posted before 48) did only
@@ -45,8 +46,8 @@ func sharedProfileGuard(opt PostOptions, srcID string) func(ctx context.Context,
 			if err != nil {
 				return "", err
 			}
-			for _, k := range ks {
-				if id := strings.TrimSpace(k.Keyword); strings.EqualFold(k.Type, opt.StampType) && id != srcID && !slices.Contains(v5, id) {
+			for _, id := range otherStamps(ks, opt.StampType, srcID) {
+				if !slices.Contains(v5, id) {
 					v5 = append(v5, id)
 				}
 			}
@@ -76,8 +77,19 @@ func sharedReason(v5 []string) string {
 		return ""
 	}
 	slices.Sort(v5)
-	return "it also holds the V5 profile(s) " + strings.Join(v5, ", ") + " (matched to this one cloud profile before phase 48; one V5 ID belongs to one OPERA Cloud profile); " +
+	return "it also holds the V5 profile(s) " + strings.Join(v5, ", ") + " (matched to this one cloud profile by an older version of the tool; one V5 ID belongs to one OPERA Cloud profile); " +
 		"a changed export is still updated; split it: docs/shared-cloud-profiles.md"
+}
+
+// otherStamps lists the V5 IDs other than srcID whose stamp of type t is among keywords ks.
+func otherStamps(ks []ohip.KeywordKey, t, srcID string) []string {
+	var v5 []string
+	for _, k := range ks {
+		if id := strings.TrimSpace(k.Keyword); t != "" && strings.EqualFold(k.Type, t) && id != "" && id != srcID && !slices.Contains(v5, id) {
+			v5 = append(v5, id)
+		}
+	}
+	return v5
 }
 
 // hasStampType reports whether keywords ks hold a stamp of type t (any V5 ID).

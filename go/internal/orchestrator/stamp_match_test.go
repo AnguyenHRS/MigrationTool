@@ -12,7 +12,7 @@ import (
 	"oxi2ohip/internal/transform"
 )
 
-// Phase 48: the V5 ID stamp first, then the strict identity match among unstamped profiles; a
+// Phase 48: the V5 ID stamp first, then the strict identity match among unclaimed profiles; a
 // profile this store did not create is updated add-only, one it created whole.
 
 // udf05 is a UDF block added to sample 49463 (which holds UDFC10 only).
@@ -160,7 +160,7 @@ func TestStampIdentityUnstampedOnly(t *testing.T) {
 	cloud = seedCopies(t, files, 1, func(int, map[string]any) {})
 	cloud.keywords = map[string][]ohip.KeywordKey{"100": {{Type: "V5ID", Keyword: "777"}}}
 	res, _ = Post(ctx, files, stampOptions(t, openStore(t, filepath.Join(t.TempDir(), "b.db")), cloud))
-	if res.Profiles.Created != 1 || cloud.creates != 1 || !warned(res.Problems, "carry the V5 ID stamp of another V5 profile: 100 (V5ID=777)") {
+	if res.Profiles.Created != 1 || cloud.creates != 1 || !warned(res.Problems, "belong to another V5 profile: 100 (V5ID=777)") {
 		t.Errorf("%+v, %d creates; %+v", res.Profiles, cloud.creates, res.Problems)
 	}
 }

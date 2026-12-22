@@ -1618,8 +1618,9 @@ func TestMatchComparesUDFs(t *testing.T) {
 	}
 }
 
-// TestPostSameIdentityTwice: two V5 profiles with one identity in one run give one cloud
-// profile, whatever the worker timing.
+// TestPostSameIdentityTwice: two V5 profiles with one identity in one run give two cloud
+// profiles, whatever the worker timing, also without the V5 ID stamp (phase 61b, user 2026-12-22;
+// one shared profile before).
 func TestPostSameIdentityTwice(t *testing.T) {
 	dir, files := copySamples(t, "42467")
 	b := strings.Replace(string(mustRead(t, files[0])), "<mfResortProfileID>42467<", "<mfResortProfileID>99999<", 1)
@@ -1631,7 +1632,7 @@ func TestPostSameIdentityTwice(t *testing.T) {
 	cloud := newFakeCloud()
 	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
 	res, _ := Post(context.Background(), append(files, twin), postOptions(t, st, cloud))
-	if res.Profiles != (PostCounts{Created: 1, Matched: 1}) || cloud.creates != 1 {
+	if res.Profiles != (PostCounts{Created: 2}) || cloud.creates != 2 {
 		t.Errorf("profiles %+v, %d creates", res.Profiles, cloud.creates)
 	}
 }

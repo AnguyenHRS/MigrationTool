@@ -1,4 +1,4 @@
-# One OPERA Cloud profile holding several V5 profiles (builds before phase 48)
+# One OPERA Cloud profile holding several V5 profiles (builds before phase 61b)
 
 Written 2026-11-29 for migrations run with a build from before phase 48 (commit bdf66a9).
 Nothing in this guide calls OHIP by itself: the queries read the local job store only, and
@@ -42,16 +42,20 @@ For one cloud profile P matched by V5 profiles A (the one that created it), B, C
 ## How it is handled from phase 48 on
 
 - With `v5IdKeywordType` set, a cloud profile stamped with another V5 ID is no longer taken. The
-  profile is created beside it, with the warning "created beside …". No new set forms.
+  profile is created beside it, with the warning "created beside …".
 - For the sets already there, the stamp search of A, B and C finds P (their stamps are on it),
   so they stay matched to P until the set is split (Step 2).
 - The shared-profile guard (phase 48: profiles with the stamp; phase 47, under review: every
   profile update) refuses to update P. Each run warns "profile P not updated: it also holds the
   V5 profile(s) …", so the V5 profiles stop overwriting one another.
-- Without `v5IdKeywordType`, the identity match is still the rule, so same-name company
-  profiles can still share one cloud profile. Phase 49 adds the UDFs to the match.
+- Until phase 61b (2026-12-22) a set could still form: the keyword is added in a step after the
+  create, so a second worker, or a later run after a failed keyword step, could take the new
+  profile before it had its keyword. Without `v5IdKeywordType`, same-name profiles still shared
+  one cloud profile. From phase 61b on, a cloud profile that the job store holds for another V5
+  profile is never taken, with or without the keyword, and the keyword is never added to a
+  profile that carries another V5 ID's (the keywords step fails and names both).
 
-**First thing to do on a migration still on an older build:** move to a build of phase 48 or
+**First thing to do on a migration still on an older build:** move to a build of phase 61b or
 later, with `v5IdKeywordType` set, before posting more profiles. Every profile posted with the
 old build can join a set.
 

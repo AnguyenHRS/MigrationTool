@@ -18,7 +18,8 @@ import (
 // already there (same type and value) are not sent again, so a lost answer or a re-run never
 // doubles one; after the PUT they are read back (a 200 alone is not proof: UAT answered 200 to
 // keywords it did not store). Phase 59d: on a profile it may prune, the keywords the export no
-// longer has are deleted first (never the V5 ID stamp), each with its own putProfile.
+// longer has are deleted first (never the V5 ID stamp), each with its own putProfile. Phase 61b:
+// the V5 ID stamp is never added to a profile that carries another V5 ID's.
 func (p *poster) keywords(ctx context.Context, profileID string, want []transform.ProfileKeyword, hash string) outcome {
 	ctx = store.WithJob(ctx, store.EntityProfile, p.src.v5, store.StepKeywords)
 	st := p.opt.Store
@@ -84,6 +85,13 @@ func (p *poster) keywords(ctx context.Context, profileID string, want []transfor
 	} else {
 		skippedRead(p.opt, "profile", p.src.v5, "keywords")
 	}
+	// A profile stamped with another V5 ID is that V5 profile's (another hotel or computer took
+	// it, or the hotel split a shared profile): nothing is sent to it.
+	addsStamp := p.opt.StampType != "" && slices.ContainsFunc(missing(have), func(k transform.ProfileKeyword) bool { return strings.EqualFold(k.Type, p.opt.StampType) })
+	if other := otherStamps(have, p.opt.StampType, p.src.v5); addsStamp && len(other) > 0 {
+		return fail(fmt.Sprintf("profile %s carries the V5 ID keyword of V5 profile %s, so V5 profile %s's keywords are not added: one V5 ID belongs to one OPERA Cloud profile, see docs/shared-cloud-profiles.md",
+			profileID, strings.Join(other, ", "), p.src.v5))
+	}
 	// One putProfile per keyword, the shape verified on UAT (22c): type and current value only.
 	drop := extra(have)
 	for _, k := range drop {
@@ -123,6 +131,11 @@ func (p *poster) keywords(ctx context.Context, profileID string, want []transfor
 		}
 		if left := missing(have); len(left) > 0 {
 			return fail(fmt.Sprintf("keyword %s=%s was accepted by OHIP but is not on profile %s", left[0].Type, left[0].Value, profileID))
+		}
+		// A profile created in this run is not read before the PUT, so another hotel or computer
+		// that took it meanwhile only shows now.
+		if other := otherStamps(have, p.opt.StampType, p.src.v5); addsStamp && len(other) > 0 {
+			p.issue(transform.SeverityWarning, field, "", fmt.Sprintf("profile %s also carries the V5 ID keyword of V5 profile %s: split it, docs/shared-cloud-profiles.md", profileID, strings.Join(other, ", ")))
 		}
 	}
 	if len(drop) > 0 {

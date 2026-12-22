@@ -11,7 +11,7 @@ first, read back, and never repeat a create blindly. The gaps are at the edges o
 
 | Before production | Why |
 |---|---|
-| R-01 | Two V5 guests with the same details can become one permanent cloud profile, depending on timing |
+| R-01 | Two V5 guests with the same details could become one permanent cloud profile, depending on timing. **Fixed (phase 61b)** |
 | F-06, R-02 | A migration can be marked complete while deposits, guest or AR balances are missing |
 | F-01 to F-05 | In-house guests: check-outs, changes, due-outs and the business date are not enforced |
 | R-13 | The last screen before the post says that no in-house guest will be checked in |
@@ -55,6 +55,10 @@ person must notice and correct it. **Low** = clarity, upkeep or a rare case.
   and any profile with the same details can match it.
 - **Proposed fix:** write the stamp inside the lock, right after the create; or refuse an identity match
   whose cloud ID is already the create of another V5 profile in the job store (`sharedInStore` exists).
+- **Fix built (2026-12-22, phase 61b):** the second way, also for hotels without the V5 ID keyword (user). The first
+  way does not help when the keywords step fails. The keyword is also never added to a profile that carries another V5 ID's.
+  **Proven on HRSSG-UAT:** guests 9481211 and 9481212 with the same details, posted in one run (`20261222-150446`), became 8413664
+  and 8413666 with one keyword each; the repeat (`-150510`) sent nothing for them.
 
 ### R-02 Medium: a ledger amount that changed between two uploads is shown as Done, with no warning
 
@@ -514,7 +518,7 @@ No build plan row or decision names an F number, so nobody can see from the plan
 | F-18 | Negotiated rate or commission left out | **Open.** Warning only |
 | F-19 | Penalty when a cancelled booking is loaded | **Open, not proven** |
 | F-20 | Item shortage holds the reservation | **Open** (by decision 2026-10-26) |
-| F-21 | Duplicates and V5 merges | **Partly.** The V5 ID stamp (22b, 48) prevents most; see R-01 |
+| F-21 | Duplicates and V5 merges | **Partly.** The V5 ID stamp (22b, 48) and the job store check (61b, R-01) keep V5 profiles apart |
 | F-22 | Privacy flags cannot be read back | **Open** |
 | F-23 | Block grid source and cutoff | **Open.** Needs a V5 sample after a cutoff |
 | F-24 | Operations (time zone, one tool per hotel) | **Partly.** One store per hotel (32m); `settings check` does not mention a missing time zone |
@@ -524,7 +528,7 @@ No build plan row or decision names an F number, so nobody can see from the plan
 | ID | State today |
 |---|---|
 | B1, B2 | Closed by 22a |
-| B3 | **Reopened as R-01:** the lock ends before the stamp is written |
+| B3 | Reopened as R-01 (the lock ends before the stamp is written); fix built in 61b |
 | B4 | Partly: `updateChangedRecords` updates a match (59h) |
 | B5, B6 | No closing row found |
 | C1 | No closing row found: the duplicate search sends no status (`rsv.go:93`) |
@@ -546,7 +550,7 @@ No build plan row or decision names an F number, so nobody can see from the plan
 
 - `docs/update-consistency-review.md`: U1–U7, L1 and L3 are closed by 59a–59g; L2 by 59h. Left open: 59k.
 - `docs/phase-32-review.md`: H1–H7 are closed by 32k–32n. Its line "each profile identity has its own lock" is true
-  for the create, not for the stamp (R-01).
+  for the create, not for the stamp (R-01, fix built in 61b).
 
 ## 6. Migration process against Oracle
 
@@ -700,6 +704,7 @@ out of order 1–2 Nov 2027 and out of service 5–6 Nov 2027. Room 0109 was set
 | 8481294 | Reservation 1092956 on RVWTEST, 20–22 Sep 2027, 200 a night (hand-made request for Q9). **Not in the job store** |
 | 8481295 | Reservation 1092493 on TESTSPA, 20–22 Sep 2027, 200 a night (hand-made request for Q9). **Not in the job store** |
 | 8481296 | Reservation 1092505 on TESTSPA, 20–22 Sep 2027, 160 a night, posted by the tool with the R-20 fix; OPERA Cloud attached the rate's spa package |
+| 9481211, 9481212 | Guests "Review Demotwin" 8413664 and 8413666 with the same details, posted for the R-01 fix; permanent, do not merge them |
 
 **Room 0109 is still Inspected and occupied.** It was dirty before the test. The tool refuses to set it back (R-03).
 
@@ -728,7 +733,7 @@ out of order 1–2 Nov 2027 and out of service 5–6 Nov 2027. Room 0109 was set
 
 **To fix first (proposed phases, nothing is built):**
 
-1. R-01, stamp inside the lock.
+1. ~~R-01, two V5 profiles on one cloud profile.~~ Built and proven on UAT (phase 61b).
 2. R-21, the rooms of a longer definite block, and the step that cannot start again.
 3. ~~R-20, the rate list with every rate, also those not on sale.~~ Built for reservations (phase 61a).
 4. F-06 with R-02: ledger comparison in the Verify gate, and a warning when an amount changed.
