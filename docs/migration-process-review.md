@@ -12,7 +12,7 @@ first, read back, and never repeat a create blindly. The gaps are at the edges o
 | Before production | Why |
 |---|---|
 | R-01 | Two V5 guests with the same details could become one permanent cloud profile, depending on timing. **Fixed (phase 61b)** |
-| F-06, R-02 | A migration can be marked complete while deposits, guest or AR balances are missing |
+| F-06, R-02 | A migration can be marked complete while deposits, guest or AR balances are missing. **R-02 fixed (phase 62a)**; F-06, the Verify gate, is open |
 | F-01 to F-05 | In-house guests: check-outs, changes, due-outs and the business date are not enforced |
 | R-13 | The last screen before the post says that no in-house guest will be checked in |
 | R-20 | Records on a rate that is not on sale on the business date were refused. **Fixed for reservations (phase 61a)**; blocks, stays and closings still are |
@@ -70,6 +70,12 @@ person must notice and correct it. **Low** = clarity, upkeep or a rare case.
   report shows "Cloud differs", and nothing forces a user to run it.
 - **Proposed fix:** compare the CSV amount with the posted amount and show a difference as an error line
   with both amounts. Do not post the difference on its own; that is the user's decision.
+- **Fix built (2026-12-22, phase 62a):** as proposed, for the three ledgers, against what OPERA Cloud has now. A missing posting
+  and a posted line that is now 0 in V5 are errors too. The tool never posts the difference (user).
+- **Fix proven live (HRSSG-UAT, reads only):** the unchanged ledgers are all Done; changed copies name both amounts (deposit
+  1.00 / 2.50, guest 2.00 / 3.00, AR 1.00 / 1.75), copies with 0 as well.
+- **Not proven:** the postings of a guest who has checked out (the user skipped this test). If OPERA Cloud does not return them, a
+  correct line shows an error; nothing is posted.
 
 ### R-03 Medium: a room set once to a status is not set to it again in a later upload
 
@@ -755,7 +761,8 @@ out of order 1–2 Nov 2027 and out of service 5–6 Nov 2027. Room 0109 was set
 1. ~~R-01, two V5 profiles on one cloud profile.~~ Built and proven on UAT (phase 61b).
 2. ~~R-21, the rooms of a longer definite block, and the step that cannot start again.~~ Built and proven on UAT (phase 61c).
 3. ~~R-20, the rate list with every rate, also those not on sale.~~ Built for reservations (phase 61a).
-4. F-06 with R-02: ledger comparison in the Verify gate, and a warning when an amount changed.
+4. F-06: ledger comparison in the Verify gate (phases 62b and 62c). ~~R-02~~, an amount that changed, is built and proven on UAT
+   (phase 62a).
 5. R-13, the business date in the dry run.
 6. R-22 and R-24, then R-04, R-10 and R-11: say when something removed in V5 stays in OPERA Cloud. ~~R-23~~ is built and proven on
    UAT (phase 61d).

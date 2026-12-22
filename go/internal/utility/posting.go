@@ -85,6 +85,53 @@ func closeJob(ctx context.Context, st *store.Store, entity, key, step, dst strin
 	return err
 }
 
+// postedEarlier is the text of a line whose job is done.
+const postedEarlier = "posted by an earlier run"
+
+// next is what a ledger line still needs once its offline rules are checked.
+type next int
+
+const (
+	settled       next = iota // nothing: decided without OPERA Cloud
+	lookUp                    // its record is looked up and read; it can become Ready
+	compareAmount             // an earlier run posted it: only its amount is read, on the job's record
+)
+
+// afterEarlier decides a line by its amount and by whether an earlier run posted it. A posted line
+// is Done until its amount is compared, also when V5 has 0 now (left out, zero says why, unless
+// OPERA Cloud still has the money). Only the comparison with a V5 report (verify) looks a posted
+// line up as any other: it decides by what OPERA Cloud holds and posts nothing.
+func afterEarlier(r *Result, posted, verify bool, cents int64, zero string) next {
+	compare := posted && !verify
+	if compare {
+		r.Status, r.Problem = Done, postedEarlier
+	}
+	if cents == 0 {
+		r.Status, r.Severity, r.Problem = Ignore, "warning", zero
+	}
+	switch {
+	case compare:
+		return compareAmount
+	case cents == 0:
+		return settled
+	}
+	return lookUp
+}
+
+// comparePosted compares a line whose money is already in OPERA Cloud with what is there now
+// (phase 62a, R-02). It leaves the line as it is when the amounts agree, and makes it an error
+// naming both when they differ, or when OPERA Cloud has no posting with the line's reference
+// (cloud nil) for a V5 amount. The tool never posts the difference (user, 2026-12-22): the hotel
+// corrects it by hand, so nothing here makes a line Ready. since says how the line got there.
+func comparePosted(r *Result, since, ref string, v5 int64, cloud *int64) {
+	switch {
+	case cloud == nil && v5 != 0:
+		errorf(r, "", "%s, but OPERA Cloud does not have %s: check it by hand", since, ref)
+	case cloud != nil && *cloud != v5:
+		errorf(r, "", "%s, but OPERA Cloud has %.2f and V5 has %.2f: correct it in OPERA Cloud by hand", since, float64(*cloud)/100, float64(v5)/100)
+	}
+}
+
 // earlierDone tells whether an earlier run posted a line (its job is done).
 func earlierDone(ctx context.Context, st *store.Store, entity, key, step string) (store.Job, bool) {
 	if st == nil {

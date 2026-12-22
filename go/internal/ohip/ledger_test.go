@@ -10,10 +10,11 @@ import (
 )
 
 // TestLedger: the in-house search sends roomId and searchType InHouse and drops results in
-// another room; the postings come back by reference prefix, read without a wildcard filter (UAT
-// refuses it) and trimmed (UAT adds a trailing space); a posting without the prefix is dropped,
-// its window taken from the folio window when the posting has none; the charge and the
-// payment go to their paths with the bodies as built.
+// another room; the postings come back by reference prefix, those on a folio or an AR invoice
+// asked for too (phase 62a), read without a wildcard filter (UAT refuses it) and trimmed (UAT adds
+// a trailing space); a posting without the prefix is dropped, its window taken from the folio
+// window when the posting has none; the charge and the payment go to their paths with the bodies
+// as built.
 func TestLedger(t *testing.T) {
 	var got []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -43,7 +44,8 @@ func TestLedger(t *testing.T) {
 	if err != nil || len(ps) != 2 || ps[0] != (Posting{Window: 2, Reference: "MIG-GL 293489/2", TransactionCode: "9000", Amount: -10, Type: "Payment"}) || ps[1].Window != 1 {
 		t.Errorf("postings %+v %v", ps, err)
 	}
-	if !strings.Contains(got[1], "/csh/v1/hotels/AJM/transactions?reservationList=905155 ") || strings.Contains(got[1], "WildCard") {
+	if !strings.Contains(got[1], "/csh/v1/hotels/AJM/transactions?") || !strings.Contains(got[1], "reservationList=905155") || strings.Contains(got[1], "WildCard") ||
+		!strings.Contains(got[1], "includeTransactionsWithFolioNo=true") || !strings.Contains(got[1], "includeTransactionsWithARInvoiceNo=true") {
 		t.Errorf("read %s", got[1])
 	}
 	p := LedgerPosting{HotelID: "AJM", ReservationID: "905155", CashierID: 24, Window: 1, Amount: 10, Currency: "SGD", Reference: "MIG-GL 293489/1", Remark: "V5 guest balance"}

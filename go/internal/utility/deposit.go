@@ -72,11 +72,14 @@ type DepositInput struct {
 
 // CheckDeposits decides each line (docs/utilities-design.md §4, decisions.md 2026-10-26).
 // Offline first: missing V5 reservation ID, bad dates or amount and a reservation twice are
-// errors; an arrival before the business date or nothing paid is Ignore;
-// a line posted by an earlier run is Done. The others are looked up by the ID in the key column
-// (RESV_NAME_ID or CONFIRMATION_NO, phase 37h; job store, else OPERA Cloud by PMSID): not found = Waiting; then compared with the deposit already paid: covered = Done,
-// partly paid = error (checked by hand), other currency = error, else Ready. A line that would be
-// posted is an error while the settings name no cashier or payment method of the hotel.
+// errors; an arrival before the business date or nothing paid is Ignore. A line posted by an
+// earlier run is compared with the deposit on its reservation (phase 62a, also when nothing is
+// paid in V5 any more): the same amount = Done, another = error, never Ready. The others are
+// looked up by the ID in the key column (RESV_NAME_ID or CONFIRMATION_NO, phase 37h; job store,
+// else OPERA Cloud by PMSID): not found = Waiting; then compared with the deposit already paid:
+// covered = Done, partly paid = error (checked by hand), other currency = error, else Ready. A
+// line that would be posted is an error while the settings name no cashier or payment method of
+// the hotel.
 func CheckDeposits(ctx context.Context, rows []csvin.Row, in DepositInput, cloud DepositCloud) ([]DepositRow, error) {
 	if err := oneResort(rows); err != nil {
 		return nil, err
@@ -94,14 +97,15 @@ func CheckDeposits(ctx context.Context, rows []csvin.Row, in DepositInput, cloud
 	}
 	seen := map[string]int{}
 	out := make([]DepositRow, len(rows))
+	todo := make([]next, len(rows))
 	var need []int
 	for i, row := range rows {
 		r := &out[i]
 		*r = DepositRow{Result: Result{Key: row.Get("RESV_NAME_ID"), Line: row.Line, Status: Ready}}
-		if !checkDepositLine(r, row, in, seen) {
+		if todo[i] = checkDepositLine(r, row, in, seen); todo[i] == settled {
 			continue
 		}
-		if key.Of(r.Key, r.Confirmation) == "" {
+		if todo[i] == lookUp && key.Of(r.Key, r.Confirmation) == "" {
 			errorf(&r.Result, "", "%s is empty: the reservations are linked by it at this hotel", key.Column)
 			continue
 		}
@@ -112,7 +116,13 @@ func CheckDeposits(ctx context.Context, rows []csvin.Row, in DepositInput, cloud
 	var looked counter
 	forEach(ctx, in.Workers, len(need), func(n int) {
 		r := &out[need[n]]
-		if err := checkDepositCloud(ctx, r, key.Of(r.Key, r.Confirmation), in, cloud); err != nil {
+		var err error
+		if todo[need[n]] == compareAmount {
+			err = checkPostedDeposit(ctx, r, cloud)
+		} else {
+			err = checkDepositCloud(ctx, r, key.Of(r.Key, r.Confirmation), in, cloud)
+		}
+		if err != nil {
 			readError(&r.Result, err)
 		} else if r.Status == Ready && !in.Verify {
 			in.check(&r.Result, true, false)
@@ -129,8 +139,8 @@ func CheckDeposits(ctx context.Context, rows []csvin.Row, in DepositInput, cloud
 	return out, nil
 }
 
-// checkDepositLine runs the offline rules; true when the line still needs the cloud.
-func checkDepositLine(r *DepositRow, row csvin.Row, in DepositInput, seen map[string]int) bool {
+// checkDepositLine runs the offline rules and tells what the line still needs.
+func checkDepositLine(r *DepositRow, row csvin.Row, in DepositInput, seen map[string]int) next {
 	arrival, errA := parseDate(row.Get("ARRIVAL"))
 	cents, errC := parseCents(row.Get("TOTAL_PAID_AMT"))
 	r.Cents, r.Currency = cents, strings.ToUpper(row.Get("CURRENCY"))
@@ -146,12 +156,12 @@ func checkDepositLine(r *DepositRow, row csvin.Row, in DepositInput, seen map[st
 		errorf(&r.Result, "", "CURRENCY is empty")
 	}
 	if r.Status == Error {
-		return false
+		return settled
 	}
 	r.Method = in.PaymentMethod
 	if line, dup := seen[r.Key]; dup {
 		errorf(&r.Result, r.Key, "reservation %s is also on line %d", r.Key, line)
-		return false
+		return settled
 	}
 	seen[r.Key] = r.Line
 	r.Target = fmt.Sprintf("%s %s %s", r.Method, strconv.FormatFloat(r.amount(), 'f', 2, 64), r.Currency)
@@ -164,22 +174,33 @@ func checkDepositLine(r *DepositRow, row csvin.Row, in DepositInput, seen map[st
 		remark = append(remark, "V5 payment "+v5)
 	}
 	r.Remark = strings.Join(remark, ", ")
-	switch {
-	case arrival < in.BusinessDate:
+	if arrival < in.BusinessDate {
 		r.Status, r.Severity, r.Problem = Ignore, "warning", "arrived before the business date "+in.BusinessDate
-		return false
-	case r.Cents == 0:
-		r.Status, r.Severity, r.Problem = Ignore, "warning", "nothing paid in V5"
-		return false
+		return settled
 	}
-	if j, ok := earlierDone(context.Background(), in.Store, store.EntityDeposit, r.Key, store.StepDeposit); ok {
-		r.Status, r.Reservation, r.Problem = Done, j.DstID, "posted by an earlier run"
-		if in.Verify {
-			r.Status, r.Problem = Ready, "" // decided by what OPERA Cloud holds
-		}
-		return in.Verify
+	j, posted := earlierDone(context.Background(), in.Store, store.EntityDeposit, r.Key, store.StepDeposit)
+	need := afterEarlier(&r.Result, posted, in.Verify, r.Cents, "nothing paid in V5")
+	if posted && need != settled {
+		r.Reservation = j.DstID
 	}
-	return true
+	return need
+}
+
+// checkPostedDeposit compares a line an earlier run posted with the deposit its reservation has
+// now (comparePosted).
+func checkPostedDeposit(ctx context.Context, r *DepositRow, cloud DepositCloud) error {
+	d, err := cloud.DepositState(ctx, r.Reservation)
+	if err != nil {
+		return err
+	}
+	paid := int64(math.Round(d.Paid * 100))
+	r.CloudCents = &paid
+	if r.Cents != 0 && d.Currency != "" && !strings.EqualFold(d.Currency, r.Currency) {
+		errorf(&r.Result, r.Currency, "currency %s, the reservation is in %s", r.Currency, d.Currency)
+		return nil
+	}
+	comparePosted(&r.Result, postedEarlier, r.Reference, r.Cents, &paid)
+	return nil
 }
 
 // checkDepositCloud finds the line's reservation by v5 (its ID in the key column) and compares

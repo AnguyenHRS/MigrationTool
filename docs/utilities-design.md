@@ -71,6 +71,11 @@ sends nothing for a row already there (decisions 2026-10-23). A `postingReferenc
 (`MIG-…`) makes ledger postings findable. Guest names are never stored or logged: only
 confirmation numbers, rooms and account numbers.
 
+Ledger lines posted by an earlier run (phase 62a, decisions.md 2026-12-22) are compared with OPERA Cloud on the
+job's record (`DstID`), also when their amount is now 0 in V5: the same amount = `Done`; another amount or no posting
+with the reference = error with both amounts, corrected by hand. They never become `Ready`: the tool does not post a
+difference. `utility compare` keeps its own rules (6a).
+
 ### Mapping
 Rooms through `RoomsMapping.json`; payment methods through `PaymentTypesMapping.json`; OOO/OOS reasons
 through the optional `OutOfOrderReasonsMapping.json` (cloud list: lov `getListOfValues` name `OOSReasonsConfig`; UAT HRSSG has 28 reasons, not RR).
@@ -117,7 +122,7 @@ cloud range of the same kind and reason covering ours = `Done`; any other OO/OS 
 | CSV | `RESORT, RESV_NAME_ID, GUEST_NAME, GUEST_FIRST_NAME, ROOM_TYPE, ARRIVAL, DEPARTURE, CONFIRMATION_NO, CURRENCY, TOTAL_DEPOSIT_AMT, TOTAL_PAID_AMT, LAST_PAID_DATE, PAYMENT_METHOD, EXTERNAL_REFERENCE_TYPE, EXTERNAL_REFERENCE` (sample: 758 rows, KORA, BTN, `CS` ×757, `BOBLU` ×1) |
 | Key | V5 reservation ID (`RESV_NAME_ID`) |
 | Find reservation | the job store's (by `RESV_NAME_ID`), else rsv `getHotelReservations` `externalReferenceIds` = `RESV_NAME_ID` with `externalSystemCodes` `PMSID` (migrated reservations carry it). The V5 CONFIRMATION_NO is not OPERA Cloud's; it only goes into the posting reference (phase 16c) |
-| Read first | rsv `getReservation` `fetchInstructions=TotalDepositPaid` (`totalDepositPaid` ≥ TOTAL_PAID_AMT = `Done`) |
+| Read first | rsv `getReservation` `fetchInstructions=TotalDepositPaid` (`totalDepositPaid` ≥ TOTAL_PAID_AMT = `Done`; for a line an earlier run posted it must be equal, phase 62a) |
 | Post | csh `postDepositPayment` `POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments` |
 
 ```json
@@ -140,7 +145,7 @@ reservation. Card payments (a card method) need a token as for reservations; wit
 | CSV | `CONFIRMATION_NO, EXTERNAL_REFERENCE_TYPE, EXTERNAL_REFERENCE, CURRENCY, GUEST_BALANCE, FOLIO_VIEW, GUEST_FIRST_NAME, GUEST_NAME, ROOM, RESV_STATUS, COMPUTED_RESV_STATUS` (sample: 29 rows, 12 reservations, windows 1–4, 8 negative, all CHECKED IN, no RESORT column) |
 | Key | confirmation number + folio window |
 | Find reservation | by `RESV_NAME_ID` (job store, else PMSID) when the export has it, else the reservation in house in `ROOM` (via RoomsMapping; getHotelReservations roomId + searchType InHouse). Migrated reservations carry only PMSID/GUESTID (the V5 reservation ID), not the V5 confirmation number or the ORS reference. It must be `InHouse` (folios exist only after check-in) |
-| Read first | csh `getGuestsTransactions` `GET /csh/v1/hotels/{hotelId}/transactions` (`reservationList`, `windowNo`, `referenceNumberWildCard` = `MIG-GL*`) |
+| Read first | csh `getGuestsTransactions` `GET /csh/v1/hotels/{hotelId}/transactions` (`reservationList`, and since phase 62a `includeTransactionsWithFolioNo` and `includeTransactionsWithARInvoiceNo`; filtered on `MIG-GL ` by the tool, UAT refuses `referenceNumberWildCard`). The line's reference already there = `Done`, another amount = error (phase 62a). Not proven: the postings of a guest who has checked out |
 | Every balance (decisions.md 2026-12-01) | csh `postBillingCharges` `POST .../reservations/{reservationId}/charges`: `criteria{charges{transactionCode, price{amount, currencyCode}, postingQuantity: 1, folioWindowNo, postingReference, postingRemark, usePackageAllowance: false, applyRoutingInstructions: false}, reservationId{idContext OPERA, id, type}, cashierId, hotelId, postIt: false}`; `charges` is one object, as the hotel's template (the spec's array gets HTTP 500 on UAT); `price.amount` keeps the V5 sign, so a credit (balance < 0) is a negative charge on the same code, never a payment |
 
 User decisions 2026-10-26, amended 2026-12-01: every line, charge or credit, uses settings
@@ -158,7 +163,7 @@ Rules: balance 0 = `Ignore`; not in house = error; the window must exist or be c
 | CSV | `RESORT, ACCOUNT_NO, ACCOUNT_NAME, TRX_DATE, INVOICE_NO, FOLIO_NO, AMOUNT, CURRENCY, OPEN` (sample: 28 invoices, PURI, THB, 6 accounts, 1 partly paid) |
 | Key | account number + invoice number |
 | Find account | ars `getAccounts` `GET /ars/v1/accounts` (`accountNo`, `hotelIds`) |
-| Read first | ars `getInvoicesPayments` `GET /ars/v1/invoicePayments/accounts/{accountId}` (`invoiceNo`, `folioNo`, `reference`, `inclZeroBalance`; at most 50 per page) |
+| Read first | ars `getInvoicesPayments` `GET /ars/v1/invoicePayments/accounts/{accountId}` (`invoiceNo`, `folioNo`, `reference`, `inclZeroBalance`; at most 50 per page). The line's reference already there = `Done`, another amount = error, compared with the sign (phase 62a) |
 | Post | ars `postAROldBalances` `POST /ars/v1/oldBalances` (no hotel in the path; hotel in `accountId.hotelId`) |
 
 ```json

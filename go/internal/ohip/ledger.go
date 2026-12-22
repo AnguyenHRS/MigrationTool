@@ -69,10 +69,13 @@ type Posting struct {
 // (getGuestsTransactions), so the guest ledger finds its own MIG-GL postings again. The
 // references are trimmed: UAT stores "MIG-GL UAT16D/2 " with a trailing space. The postings are
 // filtered here, not with referenceNumberWildCard, which UAT refuses (HTTP 413 for "MIG-GL*",
-// 2026-10-26).
+// 2026-10-26). Postings already on a folio or an AR invoice are asked for too (phase 62a): the
+// spec has a switch for each, and the postings of a guest who has checked out may be there.
 func (c *Client) GuestPostings(ctx context.Context, reservationID, prefix string) ([]Posting, error) {
 	const op = "getGuestsTransactions"
-	p := &csh.GetGuestsTransactionsParams{ReservationList: []string{reservationID}}
+	yes := true
+	p := &csh.GetGuestsTransactionsParams{ReservationList: []string{reservationID},
+		IncludeTransactionsWithFolioNo: &yes, IncludeTransactionsWithARInvoiceNo: &yes}
 	type money struct {
 		Amount float64 `json:"amount"`
 	}

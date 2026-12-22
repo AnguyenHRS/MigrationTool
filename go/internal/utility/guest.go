@@ -78,14 +78,17 @@ type guestReservation struct {
 }
 
 // CheckGuestLedger decides each line (docs/utilities-design.md §5, decisions.md 2026-10-26): bad
-// window, amount or currency and a window twice are errors; balance 0 is Ignore; a line posted
-// by an earlier run is Done. The reservation is the job store's or the one with PMSID = the
+// window, amount or currency and a window twice are errors; balance 0 is Ignore. A line posted
+// by an earlier run is compared with its MIG-GL posting (phase 62a, also when its balance is 0
+// now, or the guest has left): the same amount = Done, another or no posting = error, never
+// Ready. For the others the reservation is the job store's or the one with PMSID = the
 // line's ID in the key column (RESV_NAME_ID or CONFIRMATION_NO, phase 37h) when it has one,
 // else the one in house in ROOM (through RoomsMapping);
 // none = Waiting; it must be in house in OPERA Cloud and in the line's currency; a posting with
-// the line's MIG-GL reference already there = Done. A line that would be posted is an error while
-// the settings lack the cashier or the transaction code: charges and credits alike are posted on
-// the balance-forward code (decisions.md 2026-12-01), never with a payment method.
+// the line's MIG-GL reference already there = Done, or an error when its amount differs. A line
+// that would be posted is an error while the settings lack the cashier or the transaction code:
+// charges and credits alike are posted on the balance-forward code (decisions.md 2026-12-01),
+// never with a payment method.
 func CheckGuestLedger(ctx context.Context, rows []csvin.Row, in GuestInput, cloud GuestCloud) ([]GuestRow, error) {
 	if in.Rooms == nil {
 		in.Rooms = &mapping.File{Name: "RoomsMapping.json"}
@@ -103,10 +106,11 @@ func CheckGuestLedger(ctx context.Context, rows []csvin.Row, in GuestInput, clou
 	}
 	seen := map[string]int{}
 	out := make([]GuestRow, len(rows))
+	todo := make([]next, len(rows))
 	var need []int
 	for i, row := range rows {
 		out[i] = GuestRow{Result: Result{Line: row.Line, Status: Ready}}
-		if checkGuestLine(&out[i], row, in, seen) {
+		if todo[i] = checkGuestLine(&out[i], row, in, seen); todo[i] != settled {
 			need = append(need, i)
 		}
 	}
@@ -115,6 +119,9 @@ func CheckGuestLedger(ctx context.Context, rows []csvin.Row, in GuestInput, clou
 	// MIG-GL postings are the duplicate guard. The reservations are read in.Workers at once; one
 	// that cannot be read makes its lines errors and the others go on (phase 55b).
 	groups := groupBy(need, func(i int) string {
+		if todo[i] == compareAmount {
+			return "posted:" + out[i].Reservation
+		}
 		if v5 := v5Of(i); v5 != "" {
 			return "id:" + v5
 		}
@@ -123,13 +130,17 @@ func CheckGuestLedger(ctx context.Context, rows []csvin.Row, in GuestInput, clou
 	var read counter
 	forEach(ctx, in.Workers, len(groups), func(n int) {
 		lines := groups[n]
-		g, err := lookupGuest(ctx, rows[lines[0]], v5Of(lines[0]), in, cloud)
-		for _, i := range lines {
-			if err != nil {
-				readError(&out[i].Result, err)
-				continue
+		if todo[lines[0]] == compareAmount {
+			checkPostedGuest(ctx, out, lines, cloud)
+		} else {
+			g, err := lookupGuest(ctx, rows[lines[0]], v5Of(lines[0]), in, cloud)
+			for _, i := range lines {
+				if err != nil {
+					readError(&out[i].Result, err)
+					continue
+				}
+				applyGuest(&out[i], g, in)
 			}
-			applyGuest(&out[i], g, in)
 		}
 		read.add(func(n int) { in.Log("guest ledger: %d reservations read", n) })
 	})
@@ -139,8 +150,8 @@ func CheckGuestLedger(ctx context.Context, rows []csvin.Row, in GuestInput, clou
 	return out, nil
 }
 
-// checkGuestLine runs the offline rules; true when the line still needs the cloud.
-func checkGuestLine(r *GuestRow, row csvin.Row, in GuestInput, seen map[string]int) bool {
+// checkGuestLine runs the offline rules and tells what the line still needs.
+func checkGuestLine(r *GuestRow, row csvin.Row, in GuestInput, seen map[string]int) next {
 	conf := row.Get("CONFIRMATION_NO")
 	win, errW := strconv.Atoi(row.Get("FOLIO_VIEW"))
 	cents, errC := parseSignedCents(row.Get("GUEST_BALANCE"))
@@ -157,27 +168,63 @@ func checkGuestLine(r *GuestRow, row csvin.Row, in GuestInput, seen map[string]i
 		errorf(&r.Result, "", "CURRENCY is empty")
 	}
 	if r.Status == Error {
-		return false
+		return settled
 	}
 	if line, dup := seen[r.Key]; dup {
 		errorf(&r.Result, conf, "confirmation %s window %d is also on line %d", conf, win, line)
-		return false
+		return settled
 	}
 	seen[r.Key] = r.Line
 	r.Reference = guestRef + r.Key
 	r.Target = fmt.Sprintf("charge %s %s on window %d", strconv.FormatFloat(r.amount(), 'f', 2, 64), r.Currency, win)
-	if r.Cents == 0 {
-		r.Status, r.Severity, r.Problem = Ignore, "warning", "balance 0: nothing to post"
-		return false
+	j, posted := earlierDone(context.Background(), in.Store, store.EntityGuestLedger, r.Key, store.StepPosting)
+	need := afterEarlier(&r.Result, posted, in.Verify, r.Cents, "balance 0: nothing to post")
+	if posted && need != settled {
+		r.Reservation = j.DstID
 	}
-	if j, ok := earlierDone(context.Background(), in.Store, store.EntityGuestLedger, r.Key, store.StepPosting); ok {
-		r.Status, r.Reservation, r.Problem = Done, j.DstID, "posted by an earlier run"
-		if in.Verify {
-			r.Status, r.Problem = Ready, "" // decided by what OPERA Cloud holds
+	return need
+}
+
+// checkPostedGuest compares the lines an earlier run posted on one reservation with its MIG-GL
+// postings (comparePosted). Not through lookupGuest: the guest may have left since.
+func checkPostedGuest(ctx context.Context, out []GuestRow, lines []int, cloud GuestCloud) {
+	postings, err := guestPostings(ctx, out[lines[0]].Reservation, cloud)
+	for _, i := range lines {
+		r := &out[i]
+		if err != nil {
+			readError(&r.Result, err)
+			continue
 		}
-		return in.Verify
+		r.CloudCents = r.posting(postings)
+		comparePosted(&r.Result, postedEarlier, r.Reference, r.Cents, r.CloudCents)
 	}
-	return true
+}
+
+// guestPostings are the MIG-GL references of a reservation and their amounts in cents, unsigned:
+// postings come back with OPERA's own sign (a credit an earlier version posted as a payment too);
+// the line's sign says which way it goes.
+func guestPostings(ctx context.Context, reservationID string, cloud GuestCloud) (map[string]int64, error) {
+	ps, err := cloud.GuestPostings(ctx, reservationID, guestRef)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]int64{}
+	for _, p := range ps {
+		out[p.Reference] += int64(math.Round(math.Abs(p.Amount) * 100))
+	}
+	return out, nil
+}
+
+// posting is the amount of the line's own posting, signed as the V5 balance; nil when there is none.
+func (r *GuestRow) posting(postings map[string]int64) *int64 {
+	c, ok := postings[r.Reference]
+	if !ok {
+		return nil
+	}
+	if r.Cents < 0 {
+		c = -c
+	}
+	return &c
 }
 
 // lookupGuest finds the reservation of a line by v5, its ID in the key column (phase 37h), else
@@ -235,15 +282,8 @@ func lookupGuest(ctx context.Context, row csvin.Row, v5 string, in GuestInput, c
 		return nil, err
 	}
 	g.currency = d.Currency
-	ps, err := cloud.GuestPostings(ctx, g.id, guestRef)
-	if err != nil {
+	if g.postings, err = guestPostings(ctx, g.id, cloud); err != nil {
 		return nil, err
-	}
-	g.postings = map[string]int64{}
-	for _, p := range ps {
-		// Postings come back with OPERA's own sign (a credit an earlier version posted as a payment
-		// too); the line's sign says which way it goes.
-		g.postings[p.Reference] += int64(math.Round(math.Abs(p.Amount) * 100))
 	}
 	return g, nil
 }
@@ -259,13 +299,13 @@ func applyGuest(r *GuestRow, g *guestReservation, in GuestInput) {
 	case g.currency != "" && !strings.EqualFold(g.currency, r.Currency):
 		errorf(&r.Result, r.Currency, "currency %s, the reservation is in %s", r.Currency, g.currency)
 	default:
-		c, posted := g.postings[r.Reference]
+		r.CloudCents = r.posting(g.postings)
 		switch {
-		case posted:
-			if r.Cents < 0 {
-				c = -c
+		case r.CloudCents != nil:
+			r.Status, r.Problem = Done, "OPERA Cloud already has "+r.Reference
+			if !in.Verify { // the comparison with the report decides a difference itself
+				comparePosted(&r.Result, "already posted ("+r.Reference+")", r.Reference, r.Cents, r.CloudCents)
 			}
-			r.Status, r.Problem, r.CloudCents = Done, "OPERA Cloud already has "+r.Reference, &c
 		case !in.Verify:
 			in.check(&r.Result, false, true)
 		}

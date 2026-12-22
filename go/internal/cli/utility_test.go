@@ -408,8 +408,8 @@ func TestUtilityGuestLedger(t *testing.T) {
 			return
 		}
 		var ps []string
-		for _, ref := range refs {
-			ps = append(ps, fmt.Sprintf(`{"reference":%q}`, ref))
+		for i, ref := range refs {
+			ps = append(ps, fmt.Sprintf(`{"reference":%q,"postedAmount":{"amount":%v}}`, ref, amounts[i]))
 		}
 		fmt.Fprintf(w, `{"reservationFolioInformation":[{"folioWindows":[{"folioWindowNo":1,"folios":[{"postings":[%s]}]}]}]}`, strings.Join(ps, ","))
 	})
@@ -489,6 +489,7 @@ func TestUtilityGuestLedger(t *testing.T) {
 func TestUtilityARLedger(t *testing.T) {
 	var mu sync.Mutex
 	var refs []string
+	var amounts []float64
 	posts := 0
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /oauth/v1/tokens", func(w http.ResponseWriter, r *http.Request) {
@@ -511,8 +512,8 @@ func TestUtilityARLedger(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		var ps []string
-		for _, ref := range refs {
-			ps = append(ps, fmt.Sprintf(`{"reference":"[Folio No. :13190876] %s "}`, ref)) // as UAT stores it
+		for i, ref := range refs {
+			ps = append(ps, fmt.Sprintf(`{"reference":"[Folio No. :13190876] %s ","amount":{"amount":%v}}`, ref, amounts[i])) // as UAT stores it
 		}
 		if len(ps) == 0 {
 			w.WriteHeader(http.StatusNoContent)
@@ -523,7 +524,10 @@ func TestUtilityARLedger(t *testing.T) {
 	mux.HandleFunc("POST /ars/v1/oldBalances", func(w http.ResponseWriter, r *http.Request) {
 		var b struct {
 			OldBalances []struct {
-				Posting struct{ PostingReference string }
+				Posting struct {
+					PostingReference string
+					Amount           struct{ Amount float64 }
+				}
 			}
 		}
 		json.NewDecoder(r.Body).Decode(&b)
@@ -531,6 +535,7 @@ func TestUtilityARLedger(t *testing.T) {
 		defer mu.Unlock()
 		posts++
 		refs = append(refs, b.OldBalances[0].Posting.PostingReference)
+		amounts = append(amounts, b.OldBalances[0].Posting.Amount.Amount)
 		w.WriteHeader(http.StatusCreated)
 	})
 	srv := httptest.NewTLSServer(mux)
@@ -700,6 +705,7 @@ func TestUtilityCompareAR(t *testing.T) {
 func TestUtilityPostLines(t *testing.T) {
 	var mu sync.Mutex
 	var refs []string
+	var amounts []float64
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /oauth/v1/tokens", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"access_token":"tok","expires_in":3600}`)
@@ -721,8 +727,8 @@ func TestUtilityPostLines(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		var ps []string
-		for _, ref := range refs {
-			ps = append(ps, fmt.Sprintf(`{"reference":"[Folio No. :1] %s "}`, ref))
+		for i, ref := range refs {
+			ps = append(ps, fmt.Sprintf(`{"reference":"[Folio No. :1] %s ","amount":{"amount":%v}}`, ref, amounts[i]))
 		}
 		if len(ps) == 0 {
 			w.WriteHeader(http.StatusNoContent)
@@ -733,13 +739,17 @@ func TestUtilityPostLines(t *testing.T) {
 	mux.HandleFunc("POST /ars/v1/oldBalances", func(w http.ResponseWriter, r *http.Request) {
 		var b struct {
 			OldBalances []struct {
-				Posting struct{ PostingReference string }
+				Posting struct {
+					PostingReference string
+					Amount           struct{ Amount float64 }
+				}
 			}
 		}
 		json.NewDecoder(r.Body).Decode(&b)
 		mu.Lock()
 		defer mu.Unlock()
 		refs = append(refs, b.OldBalances[0].Posting.PostingReference)
+		amounts = append(amounts, b.OldBalances[0].Posting.Amount.Amount)
 		w.WriteHeader(http.StatusCreated)
 	})
 	srv := httptest.NewTLSServer(mux)

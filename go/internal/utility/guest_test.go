@@ -67,17 +67,18 @@ func (f *fakeGuest) post(kind, id string, body []byte) error {
 			Charges          *struct { // one object, as the hotel's template
 				PostingReference string
 				FolioWindowNo    int
+				Price            struct{ Amount float64 }
 			}
 		}
 	}
 	if err := json.Unmarshal(body, &b); err != nil {
 		return err
 	}
-	ref, win := b.Criteria.PostingReference, b.Criteria.FolioWindowNo
-	if b.Criteria.Charges != nil {
-		ref, win = b.Criteria.Charges.PostingReference, b.Criteria.Charges.FolioWindowNo
+	ref, win, amount := b.Criteria.PostingReference, b.Criteria.FolioWindowNo, 0.0
+	if c := b.Criteria.Charges; c != nil {
+		ref, win, amount = c.PostingReference, c.FolioWindowNo, c.Price.Amount
 	}
-	f.postings[id] = append(f.postings[id], ohip.Posting{Window: win, Reference: ref})
+	f.postings[id] = append(f.postings[id], ohip.Posting{Window: win, Reference: ref, Amount: amount})
 	if f.lose {
 		return errors.New("timeout")
 	}
@@ -154,7 +155,7 @@ func TestCheckGuestLedger(t *testing.T) {
 		byPMS:    map[string][]string{"77": {"977"}},
 		status:   map[string]string{"901": "InHouse", "902": "Reserved", "905": "InHouse", "977": "InHouse"},
 		currency: map[string]string{"905": "SGD"},
-		postings: map[string][]ohip.Posting{"901": {{Window: 2, Reference: "MIG-GL C1/2"}}},
+		postings: map[string][]ohip.Posting{"901": {{Window: 2, Reference: "MIG-GL C1/2", Amount: -20}}},
 	}
 	h := "CONFIRMATION_NO,CURRENCY,GUEST_BALANCE,FOLIO_VIEW,ROOM,RESV_NAME_ID"
 	rows := guestRows(t, h,

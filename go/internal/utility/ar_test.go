@@ -145,7 +145,7 @@ func TestCheckARLedger(t *testing.T) {
 		{"no account", ok, Waiting, "not in OPERA Cloud yet", nil, nil, nil},
 		{"two accounts", ok, Error, "on 2 AR accounts", []ohip.ARAccount{arAcc("1", "CO1"), arAcc("2", "CO1")}, nil, nil},
 		{"no profile", ok, Error, "has no profile", []ohip.ARAccount{{ID: "1", AccountNo: "CO1"}}, nil, nil},
-		{"posted", ok, Done, "already has MIG-AR 100", acc, []ohip.ARPosting{{Reference: "MIG-AR 10"}, {Reference: "MIG-AR 100"}}, nil},
+		{"posted", ok, Done, "already has MIG-AR 100", acc, []ohip.ARPosting{{Reference: "MIG-AR 10"}, {Reference: "MIG-AR 100", Amount: 10}}, nil},
 		{"other invoice posted", ok, Ready, "", acc, []ohip.ARPosting{{Reference: "MIG-AR 10"}, {Reference: "MIG-AR 1000"}}, nil},
 		{"open 0", `X,CO1,N,2026-08-12,100,500,20,SGD,0`, Ignore, "open balance 0", nil, nil, nil},
 		// A credit invoice (refund, card adjustment) is posted as a negative old balance (phase 45a).

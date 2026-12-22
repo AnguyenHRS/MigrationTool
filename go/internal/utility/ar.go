@@ -74,13 +74,15 @@ type arAccount struct {
 
 // CheckARLedger decides each line (docs/utilities-design.md §6, decisions.md 2026-10-26): bad
 // date, folio number or open balance, empty currency or account/invoice number and an invoice
-// twice are errors; an open balance of 0 is Ignore; a line posted by an earlier run is Done. The
-// account is looked up by number (getAccounts): none = Waiting (AR accounts come with the profile
-// migration), several or one without a profile = error; an old balance with the line's MIG-AR
-// reference already on it = Done. A line that would be posted is an error while the settings
-// lack the cashier. Each account is read once (its old balances: the duplicate guard), the
-// accounts with in.Workers at once; an account that cannot be read makes its lines errors and
-// the others go on (phase 55b).
+// twice are errors; an open balance of 0 is Ignore. A line posted by an earlier run is compared
+// with its MIG-AR old balance (phase 62a, also when its open balance is 0 now): the same amount =
+// Done, another or no old balance = error, never Ready. For the others the account is looked up
+// by number (getAccounts): none = Waiting (AR accounts come with the profile migration), several
+// or one without a profile = error; an old balance with the line's MIG-AR reference already on it
+// = Done, or an error when its amount differs. A line that would be posted is an error while the
+// settings lack the cashier. Each account is read once for its new lines (its old balances: the
+// duplicate guard) and once for its posted ones, the accounts with in.Workers at once; an account
+// that cannot be read makes its lines errors and the others go on (phase 55b).
 func CheckARLedger(ctx context.Context, rows []csvin.Row, in ARInput, cloud ARCloud) ([]ARRow, error) {
 	if err := oneResort(rows); err != nil {
 		return nil, err
@@ -90,27 +92,37 @@ func CheckARLedger(ctx context.Context, rows []csvin.Row, in ARInput, cloud ARCl
 	}
 	seen := map[string]int{}
 	out := make([]ARRow, len(rows))
+	todo := make([]next, len(rows))
 	var need []int
 	for i, row := range rows {
 		out[i] = ARRow{Result: Result{Line: row.Line, Status: Ready}}
-		if checkARLine(&out[i], row, in, seen) {
+		if todo[i] = checkARLine(&out[i], row, in, seen); todo[i] != settled {
 			need = append(need, i)
 		}
 	}
-	groups := groupBy(need, func(i int) string { return rows[i].Get("ACCOUNT_NO") })
+	groups := groupBy(need, func(i int) string {
+		if todo[i] == compareAmount {
+			return "posted:" + out[i].Account.ID
+		}
+		return "no:" + rows[i].Get("ACCOUNT_NO")
+	})
 	var read counter
 	forEach(ctx, in.Workers, len(groups), func(g int) {
 		lines := groups[g]
-		a, err := lookupAR(ctx, rows[lines[0]].Get("ACCOUNT_NO"), cloud, in.Store, in.ListedOnly)
-		if err == nil {
-			err = readARPostings(ctx, a, cloud)
-		}
-		for _, i := range lines {
-			if err != nil {
-				readError(&out[i].Result, err)
-				continue
+		if todo[lines[0]] == compareAmount {
+			checkPostedAR(ctx, out, lines, cloud)
+		} else {
+			a, err := lookupAR(ctx, rows[lines[0]].Get("ACCOUNT_NO"), cloud, in.Store, in.ListedOnly)
+			if err == nil {
+				err = readARPostings(ctx, a, cloud)
 			}
-			applyAR(&out[i], a, in)
+			for _, i := range lines {
+				if err != nil {
+					readError(&out[i].Result, err)
+					continue
+				}
+				applyAR(&out[i], a, in)
+			}
 		}
 		read.add(func(n int) { in.Log("AR ledger: %d accounts read", n) })
 	})
@@ -120,8 +132,8 @@ func CheckARLedger(ctx context.Context, rows []csvin.Row, in ARInput, cloud ARCl
 	return out, nil
 }
 
-// checkARLine runs the offline rules; true when the line still needs the cloud.
-func checkARLine(r *ARRow, row csvin.Row, in ARInput, seen map[string]int) bool {
+// checkARLine runs the offline rules and tells what the line still needs.
+func checkARLine(r *ARRow, row csvin.Row, in ARInput, seen map[string]int) next {
 	no, inv := row.Get("ACCOUNT_NO"), row.Get("INVOICE_NO")
 	r.Key = no + "/" + inv
 	date, errD := parseARDate(row.Get("TRX_DATE"))
@@ -148,7 +160,7 @@ func checkARLine(r *ARRow, row csvin.Row, in ARInput, seen map[string]int) bool 
 		errorf(&r.Result, "", "CURRENCY is empty")
 	}
 	if r.Status == Error {
-		return false
+		return settled
 	}
 	if inv == "" {
 		inv = noInvoiceKey(no, date, cents, seen)
@@ -156,21 +168,35 @@ func checkARLine(r *ARRow, row csvin.Row, in ARInput, seen map[string]int) bool 
 	}
 	if line, dup := seen[r.Key]; dup {
 		errorf(&r.Result, inv, "account %s invoice %s is also on line %d", no, inv, line)
-		return false
+		return settled
 	}
 	seen[r.Key] = r.Line
 	r.Reference = arRef + inv
 	r.Target = fmt.Sprintf("%s %s on %s (invoice %s, %s)", strconv.FormatFloat(r.amount(), 'f', 2, 64), r.Currency, no, inv, date)
-	if r.Cents == 0 {
-		r.Status, r.Severity, r.Problem = Ignore, "warning", "open balance 0: nothing to post"
-		return false
-	}
-	if j, ok := earlierDone(context.Background(), in.Store, store.EntityARLedger, r.Key, store.StepPosting); ok {
-		r.Status, r.Problem = Done, "posted by an earlier run"
+	j, posted := earlierDone(context.Background(), in.Store, store.EntityARLedger, r.Key, store.StepPosting)
+	need := afterEarlier(&r.Result, posted, in.Verify, r.Cents, "open balance 0: nothing to post")
+	if posted && need != settled {
 		r.Account.ID = j.DstID
-		return in.Verify
 	}
-	return true
+	return need
+}
+
+// checkPostedAR compares the lines an earlier run posted on one AR account with its MIG-AR old
+// balances, signs included (comparePosted).
+func checkPostedAR(ctx context.Context, out []ARRow, lines []int, cloud ARCloud) {
+	a := &arAccount{account: out[lines[0]].Account}
+	err := readARPostings(ctx, a, cloud)
+	for _, i := range lines {
+		r := &out[i]
+		if err != nil {
+			readError(&r.Result, err)
+			continue
+		}
+		if c, ok := a.refs[r.Reference]; ok {
+			r.CloudCents = &c
+		}
+		comparePosted(&r.Result, postedEarlier, r.Reference, r.Cents, r.CloudCents)
+	}
 }
 
 // noInvoiceKey is the invoice number of a line without one: an unapplied payment (V5 prints
@@ -258,6 +284,9 @@ func applyAR(r *ARRow, a *arAccount, in ARInput) {
 	if c, ok := a.refs[r.Reference]; ok {
 		r.Status, r.Problem = Done, "OPERA Cloud already has "+r.Reference
 		r.CloudCents = &c
+		if !in.Verify { // the comparison with the report decides a difference itself
+			comparePosted(&r.Result, "already posted ("+r.Reference+")", r.Reference, r.Cents, &c)
+		}
 		return
 	}
 	if in.Verify {
