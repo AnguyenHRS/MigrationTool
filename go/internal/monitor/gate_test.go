@@ -1,6 +1,7 @@
 package monitor
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -31,6 +32,7 @@ func passingGate() GateInput {
 		CancellationSync: true,
 		LastPost:         postAt,
 		ExtractTime:      extractAt,
+		Ledgers:          passingLedgers(),
 	}
 }
 
@@ -49,8 +51,8 @@ func TestGatePasses(t *testing.T) {
 	if !r.Complete || len(failing(r)) != 0 {
 		t.Fatalf("want complete, failing %v: %+v", failing(r), r.Checks)
 	}
-	if len(r.Checks) != 5 {
-		t.Fatalf("want 5 checks, got %d", len(r.Checks))
+	if len(r.Checks) != 6 {
+		t.Fatalf("want 6 checks, got %d", len(r.Checks))
 	}
 }
 
@@ -187,9 +189,9 @@ func TestGateOpenSteps(t *testing.T) {
 				in.OpenStepsError = "file is not a database"
 			}
 			r := Gate(in)
-			c := r.Checks[len(r.Checks)-1]
-			if c.ID != CheckOpen || c.Label != "No open steps" || c.Link != LinkOpen {
-				t.Fatalf("last check %+v", c)
+			c := r.Checks[slices.IndexFunc(r.Checks, func(c GateCheck) bool { return c.ID == CheckOpen })]
+			if c.Label != "No open steps" || c.Link != LinkOpen {
+				t.Fatalf("open check %+v", c)
 			}
 			if c.Pass != tc.pass || r.Complete != tc.pass || c.Detail != tc.detail {
 				t.Fatalf("pass %v complete %v detail %q, want %v %q", c.Pass, r.Complete, c.Detail, tc.pass, tc.detail)

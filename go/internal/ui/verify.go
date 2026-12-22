@@ -14,6 +14,7 @@ import (
 	"oxi2ohip/internal/cli"
 	"oxi2ohip/internal/monitor"
 	"oxi2ohip/internal/orchestrator"
+	"oxi2ohip/internal/report"
 	"oxi2ohip/internal/store"
 )
 
@@ -49,6 +50,8 @@ type VerifyResult struct {
 	// the job store by the post that created or updated each one (phase 26b, docs/child-ages.md
 	// rule 5), for the hotel to check before arrival. They block nothing.
 	ChildAges []ChildAgeNote `json:"childAges"`
+	// Ledgers are the guest, deposit and AR ledger behind the check "Ledgers match V5" (62c).
+	Ledgers []LedgerView `json:"ledgers"`
 }
 
 // ChildAgeNote is one reservation's child age adjusted or assumed.
@@ -127,20 +130,26 @@ func (a *App) verify(refresh bool) (VerifyResult, error) {
 	storePath := a.abs(a.paths.Store)
 	a.mu.Unlock()
 	r.ChildAges = childAgesIn(storePath)
-	if counts, err := openCountsIn(storePath); err != nil {
-		in.OpenStepsError = err.Error()
-	} else {
-		in.OpenSteps = counts
+	// One read of the job store for the open steps and the ledgers; one that cannot be read fails
+	// both checks (the gate then says so, it does not guess).
+	jobs, ok, err := jobsIn(storePath)
+	if err != nil {
+		in.OpenStepsError, in.LedgersError = err.Error(), err.Error()
+	} else if ok {
+		in.OpenSteps = report.OpenCounts(report.OpenSteps(jobs, nil))
 	}
+	posts := ledgerPostsOf(jobs)
+	in.Ledgers, r.Ledgers = a.ledgerStates(posts)
 	g := monitor.Gate(in)
 	r.Checks, r.LeftOut, r.Complete = g.Checks, g.LeftOut, g.Complete
+	r.Ledgers = viewLedgers(r.Ledgers, g.Ledgers)
 
 	a.mu.Lock()
 	if a.hotel != nil {
 		r.Completed = a.hotel.Completed
 	}
 	a.mu.Unlock()
-	r.PostedSinceComplete = postedSince(r.Completed, last)
+	r.PostedSinceComplete = postedSince(r.Completed, last) || postedSince(r.Completed, lastLedgerPost(posts))
 	return r, nil
 }
 
@@ -351,27 +360,24 @@ func (a *App) MarkComplete(confirm string) (HotelCard, error) {
 		return HotelCard{}, errors.New("the migration is not complete: " + strings.Join(open, "; "))
 	}
 	c := &Completion{At: time.Now().UTC().Format(time.RFC3339), LastPost: r.LastPost,
-		Summary: completionSummary(r.Posted, len(r.LeftOut))}
-	a.mu.Lock()
-	if a.hotel == nil || a.hotel.Key() != h.Key() {
-		a.mu.Unlock()
-		return HotelCard{}, errors.New("the hotel was switched meanwhile")
-	}
-	nh := *a.hotel
-	nh.Completed = c
-	if err := writeJSON(filepath.Join(a.hotelsPath(nh.Key()), hotelFile), nh); err != nil {
-		a.mu.Unlock()
+		Summary: completionSummary(r.Posted, len(r.LeftOut), r.Ledgers)}
+	nh, err := a.saveHotel(h.Key(), func(n *Hotel) { n.Completed = c })
+	if err != nil {
 		return HotelCard{}, err
 	}
-	a.hotel = &nh
-	a.mu.Unlock()
 	return a.card(nh, nh.Key()), nil
 }
 
-func completionSummary(posted, left int) string {
+// completionSummary also names each ledger that passed by a decision of the hotel (phase 62c).
+func completionSummary(posted, left int, ledgers []LedgerView) string {
 	s := plural(posted, "future reservation posted", "future reservations posted")
 	if left > 0 {
 		s += "; " + plural(left, "record left out on purpose", "records left out on purpose")
+	}
+	for _, l := range ledgers {
+		if l.Situation == monitor.LedgerNotUsed || l.Situation == monitor.LedgerAccepted {
+			s += "; " + l.Label + ": " + l.Detail
+		}
 	}
 	return s
 }

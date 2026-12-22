@@ -166,6 +166,12 @@ export default function NextShell() {
     setOpened((o) => (o.includes(kind) ? o : [...o, kind]))
     setUtil(kind)
   }
+  // Verify opens a ledger's screen (phase 62c). The overview, which loads the cards, is skipped.
+  const openLedger = (kind: string) => {
+    loadCards()
+    openUtil(kind)
+    setTab('post')
+  }
 
   // The selected hotel; none (no hotel yet, or its folder gone) opens Home.
   const loadHotel = async (): Promise<ui.HotelCard | undefined> => {
@@ -498,7 +504,7 @@ export default function NextShell() {
                     <PostStep m={m} hotel={hotel} active={step === 4} onCheck={() => toStep(1)} onReview={() => toStep(3)} onVerify={() => toStep(5)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 5}>
-                    <Verify hotel={hotel} active={step === 5} onGo={(l: VerifyLink) => setTab(l)} onPost={() => toStep(4)} onBack={() => toStep(4)} onMarked={loadHotel} onResult={setVerified} onRunning={(on) => m.setRunning('the check of the migration', on)} />
+                    <Verify hotel={hotel} active={step === 5} onGo={(l: VerifyLink) => setTab(l)} onLedger={openLedger} onPost={() => toStep(4)} onBack={() => toStep(4)} onMarked={loadHotel} onResult={setVerified} onRunning={(on) => m.setRunning('the check of the migration', on)} />
                   </div>
                 </StepNav.Provider>
               )}

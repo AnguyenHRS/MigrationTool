@@ -1,19 +1,20 @@
-// Step 6 Verify (phase 20h; for the casual user, phase 20q): the completion gate. Five checks:
+// Step 6 Verify (phase 20h; for the casual user, phase 20q): the completion gate. Six checks:
 // every future reservation posted, every V5 booking of the availability report found in the
 // extract file, OPERA Cloud's availability matches V5, the OPERA Cloud read is newer than the
-// last post and the extract, and no open steps in the job store (phase 21d; its list opens from
-// the button Open steps (N)). One card follows the situation (checking, failed, checks open,
-// every check passes, marked); the open checks are listed with one fix each, the read of OPERA
-// Cloud first. The offline check runs by itself when the step opens; reading OPERA Cloud (GETs
-// only) never starts by itself. "Mark migration complete" shows only when every check passes and
-// is confirmed with the hotel code; a later post keeps the mark and asks to verify again. Left out
-// on purpose, the files used and the log are under Details; the child ages adjusted or assumed
-// (phase 26b) have their own list.
+// last post and the extract, no open steps in the job store (phase 21d; its list opens from
+// the button Open steps (N)), and the ledgers match V5 (phase 62c; Ledgers.tsx). One card follows
+// the situation (checking, failed, checks open, every check passes, marked); the open checks are
+// listed with one fix each, the read of OPERA Cloud first. The offline check runs by itself when
+// the step opens; reading OPERA Cloud (GETs only) never starts by itself. "Mark migration
+// complete" shows only when every check passes and is confirmed with the hotel code; a later post
+// keeps the mark and asks to verify again. Left out on purpose, the files used and the log are
+// under Details; the child ages adjusted or assumed (phase 26b) have their own list.
 import { useEffect, useState } from 'react'
 import { App, errorText } from '../../api'
 import type { ui } from '../../wailsjs/go/models'
 import { Log } from '../../components'
 import { Attention, Disclose, Pill, StepHead, savedAt, useFileTimes } from '../parts'
+import Ledgers from './Ledgers'
 import OpenSteps, { OpenStepsButton, useOpenSteps } from './OpenSteps'
 import ManualResolve from '../post/ManualResolve'
 import { openChecks, outcome, situation, verifyAgain, verifyAgainText, type VerifyFix } from './verifyModel'
@@ -43,6 +44,7 @@ export default function Verify(props: {
   hotel: ui.HotelCard
   active: boolean
   onGo: (l: VerifyLink) => void
+  onLedger: (kind: string) => void // a ledger's screen on Post migration (phase 62c)
   onPost: () => void
   onBack: () => void
   onMarked: () => void
@@ -96,20 +98,23 @@ export default function Verify(props: {
   const codeOK = code.trim().toUpperCase() === props.hotel.hotelId.toUpperCase()
   const left = r?.leftOut ?? []
   const sit = situation(r, busy, err, props.hotel)
-  const open = r && sit === 'open' ? openChecks(r) : []
+  // Kept on screen while the offline check runs again (a decision on a ledger starts it), so the
+  // page does not jump away from the ledger; a read of OPERA Cloud takes longer and hides them.
+  const open = r && !r.complete && (sit === 'open' || busy === 'Checking…') ? openChecks(r) : []
 
-  const doFix = (f: VerifyFix) => {
+  const doFix = (f: VerifyFix, ledger?: string) => {
     if (f === 'read') run(true)
     else if (f === 'open') setShowOpen(true)
     else if (f === 'post') props.onPost()
+    else if (f === 'ledger') props.onLedger(ledger ?? '')
     else props.onGo(f)
   }
-  const fixBtn = (f: VerifyFix, label: string, primary: boolean) => (
+  const fixBtn = (f: VerifyFix, label: string, primary: boolean, ledger?: string) => (
     <button
       type="button"
       className={'n-btn' + (primary ? ' primary' : '')}
       disabled={!!busy}
-      onClick={() => doFix(f)}
+      onClick={() => doFix(f, ledger)}
       title={
         busy
           ? `Wait: ${busy}`
@@ -119,7 +124,9 @@ export default function Verify(props: {
             ? 'Step 5: post the records not sent yet'
             : f === 'open'
               ? 'The steps not done yet and what clears each one'
-              : 'See each record or night behind this check'
+              : f === 'ledger'
+                ? 'Post migration: check this ledger against its V5 report'
+                : 'See each record or night behind this check'
       }
     >
       {label}
@@ -146,7 +153,7 @@ export default function Verify(props: {
         {(sit === 'checking' || sit === 'waiting') && (
           <div className="n-row">
             <Pill tone="idle">{busy || 'Checking…'}</Pill>
-            <span>{busy === 'Reading OPERA Cloud…' ? 'Reading the reservations and the availability from OPERA Cloud (read-only)' : busy === 'Marking…' ? 'Storing the mark with the hotel' : 'Checking the five completion checks (no cloud call)'}</span>
+            <span>{busy === 'Reading OPERA Cloud…' ? 'Reading the reservations and the availability from OPERA Cloud (read-only)' : busy === 'Marking…' ? 'Storing the mark with the hotel' : 'Checking the six completion checks (no cloud call)'}</span>
             {busy && busy !== 'Marking…' && (
               <button type="button" className="n-btn" onClick={() => App.Cancel()} title="Stop the check; nothing is changed">
                 Stop
@@ -178,7 +185,7 @@ export default function Verify(props: {
               </span>
             </div>
             <div className="n-row">
-              {open[0] && fixBtn(open[0].fix, open[0].label, true)}
+              {open[0] && fixBtn(open[0].fix, open[0].label, true, open[0].ledger)}
               {open[0]?.fix !== 'read' && readAgain}
               {open[0]?.fix !== 'open' && openBtn}
               {checkAgain}
@@ -249,12 +256,14 @@ export default function Verify(props: {
           fix: (
             <div className="n-row">
               <strong>{o.check.label}</strong>
-              {fixBtn(o.fix, o.label, false)}
+              {fixBtn(o.fix, o.label, false, o.ledger)}
             </div>
           ),
           detail: o.check.detail,
         }))}
       />
+
+      {r && <Ledgers ledgers={r.ledgers ?? []} busy={busy} onGo={props.onLedger} onChanged={() => run(false)} />}
 
       {r && (r.childAges ?? []).length > 0 && (
         <Disclose

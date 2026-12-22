@@ -73,17 +73,12 @@ func (a *App) OpenSteps() (OpenStepsResult, error) {
 // openStepsIn reads the open steps of a store; ok is false when there is no store yet. abs
 // makes a relative file path absolute (the app posts from its own folder); nil keeps it.
 func openStepsIn(storePath string, abs func(string) string) (steps []report.OpenStep, ok bool, err error) {
-	if _, err := os.Stat(storePath); err != nil {
+	jobs, ok, err := jobsIn(storePath)
+	if err != nil {
+		return nil, false, err
+	}
+	if !ok {
 		return []report.OpenStep{}, false, nil
-	}
-	st, err := store.OpenReadOnly(storePath)
-	if err != nil {
-		return nil, false, fmt.Errorf("job store: %w", err)
-	}
-	defer st.Close()
-	jobs, err := st.Jobs(context.Background(), time.Time{}, time.Time{})
-	if err != nil {
-		return nil, false, fmt.Errorf("job store: %w", err)
 	}
 	locate := func(p string) string {
 		if abs != nil && !filepath.IsAbs(filepath.FromSlash(strings.ReplaceAll(p, `\`, "/"))) {
@@ -94,14 +89,20 @@ func openStepsIn(storePath string, abs func(string) string) (steps []report.Open
 	return report.OpenSteps(jobs, locate), true, nil
 }
 
-// openCountsIn counts the open steps per kind and status for the Verify gate; nil when the
-// hotel has no job store yet, or it cannot be read (the gate then says so, it does not guess).
-func openCountsIn(storePath string) (map[string]map[string]int, error) {
-	steps, ok, err := openStepsIn(storePath, nil)
-	if err != nil || !ok {
-		return nil, err
+// jobsIn reads every job of a store; ok is false when there is no store yet.
+func jobsIn(storePath string) (jobs []store.Job, ok bool, err error) {
+	if _, err := os.Stat(storePath); err != nil {
+		return nil, false, nil
 	}
-	return report.OpenCounts(steps), nil
+	st, err := store.OpenReadOnly(storePath)
+	if err != nil {
+		return nil, false, fmt.Errorf("job store: %w", err)
+	}
+	defer st.Close()
+	if jobs, err = st.Jobs(context.Background(), time.Time{}, time.Time{}); err != nil {
+		return nil, false, fmt.Errorf("job store: %w", err)
+	}
+	return jobs, true, nil
 }
 
 // openStepsHeader is the column order of the Excel file: the CSV's columns, then the next step.

@@ -170,6 +170,16 @@ func TestVerifyAndMarkComplete(t *testing.T) {
 	}
 	st.Close()
 
+	// Phase 62c (F-06): the ledgers were never compared nor marked as not used. Before 62c every
+	// check passed here.
+	if _, err := a.MarkComplete("hrssg"); err == nil || err.Error() != "the migration is not complete: Ledgers match V5" {
+		t.Fatalf("marked with the ledgers not checked: %v", err)
+	}
+	for _, l := range ledgers {
+		if err := a.SetLedgerNotUsed(l.kind, true); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := a.MarkComplete("OTHER"); err == nil {
 		t.Fatal("marked without the Hotel ID")
 	}
@@ -202,6 +212,21 @@ func TestVerifyAndMarkComplete(t *testing.T) {
 	}
 
 	time.Sleep(1100 * time.Millisecond) // the mark has whole seconds
+	// A ledger line posted after the mark (phase 62c) is flagged too; it is no main post, so the
+	// reservations read before it stay fresh.
+	st, _ = store.Open(storePath)
+	dep, _ := st.Enqueue(ctx, store.EntityDeposit, "9", store.StepDeposit, "dep.csv", "h")
+	dep, _ = st.Begin(ctx, dep)
+	if _, err := st.Done(ctx, dep, "9002"); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	if c := a.Hotel(); c.Completed == nil || !c.PostedSinceComplete {
+		t.Fatalf("after a later ledger posting %+v %v", c.Completed, c.PostedSinceComplete)
+	}
+	if r, err := a.Verify(); err != nil || !r.PostedSinceComplete || !r.Checks[3].Pass || r.Checks[5].ID != monitor.CheckLedgers || r.Checks[5].Pass {
+		t.Fatalf("verify after a later ledger posting: %+v %v", r, err)
+	}
 	st, err = store.Open(storePath)
 	if err != nil {
 		t.Fatal(err)

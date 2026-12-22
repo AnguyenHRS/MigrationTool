@@ -14,7 +14,9 @@ import (
 // OPERA Cloud read is newer than the last post and the extract. Records left out on purpose
 // (Ignore, superseded, shares of 3+ legs, not sent by choice) do not block: they are listed
 // apart with their reason, and a room night of difference they cause is not a mismatch (user
-// decision 2026-11-09). Pure: the UI reads the files, the store and the monitors' results.
+// decision 2026-11-09). The money is the last check (phase 62c, F-06): each ledger is compared with
+// its V5 report after its last posting, or marked not used. Pure: the UI reads the files, the
+// store and the monitors' results.
 
 // Gate check IDs, in the order they are shown.
 const (
@@ -22,7 +24,8 @@ const (
 	CheckExplains = "explains"
 	CheckMatches  = "matches"
 	CheckFresh    = "fresh"
-	CheckOpen     = "open" // phase 21d
+	CheckOpen     = "open"    // phase 21d
+	CheckLedgers  = "ledgers" // phase 62c
 )
 
 // Left-out kinds.
@@ -57,6 +60,10 @@ type GateInput struct {
 	OpenSteps map[string]map[string]int
 	// OpenStepsError is set when the store exists but cannot be read: the check then fails.
 	OpenStepsError string
+	// Ledgers are the guest, deposit and AR ledger (phase 62c); LedgersError is set when the job
+	// store cannot be read, so what was posted is not known: the check then fails.
+	Ledgers      []LedgerState
+	LedgersError string
 }
 
 // GateCheck is one line of Verify.
@@ -70,16 +77,19 @@ type GateCheck struct {
 
 // GateResult is the whole gate.
 type GateResult struct {
-	Checks   []GateCheck `json:"checks"`
-	LeftOut  []LeftOut   `json:"leftOut"`
-	Complete bool        `json:"complete"`
+	Checks  []GateCheck `json:"checks"`
+	LeftOut []LeftOut   `json:"leftOut"`
+	// Ledgers are the outcomes of GateInput.Ledgers, in the same order.
+	Ledgers  []LedgerCheck `json:"ledgers"`
+	Complete bool          `json:"complete"`
 }
 
 // Links of the gate besides the step links.
 const (
 	LinkTracking     = "tracking"
 	LinkAvailability = "availability"
-	LinkOpen         = "open" // the open steps list (phase 21d)
+	LinkOpen         = "open"    // the open steps list (phase 21d)
+	LinkLedgers      = "ledgers" // the ledgers' screens (phase 62c)
 )
 
 // Gate decides whether the migration is complete.
@@ -91,8 +101,9 @@ func Gate(in GateInput) GateResult {
 			byID[l.V5ID] = true
 		}
 	}
-	r := GateResult{LeftOut: left, Checks: []GateCheck{
-		postedCheck(in, byID), explainsCheck(in), matchesCheck(in, byID), freshCheck(in), openCheck(in),
+	ledgers := decideLedgers(in)
+	r := GateResult{LeftOut: left, Ledgers: ledgers, Checks: []GateCheck{
+		postedCheck(in, byID), explainsCheck(in), matchesCheck(in, byID), freshCheck(in), openCheck(in), ledgersCheck(in, ledgers),
 	}}
 	r.Complete = true
 	for _, c := range r.Checks {

@@ -74,6 +74,10 @@ export function AIXMLChanges() {
   return window['go']['ui']['App']['AIXMLChanges']();
 }
 
+export function AcceptLedger(arg1, arg2, arg3) {
+  return window['go']['ui']['App']['AcceptLedger'](arg1, arg2, arg3);
+}
+
 export function AcceptSyncFolder() {
   return window['go']['ui']['App']['AcceptSyncFolder']();
 }
@@ -438,6 +442,10 @@ export function SetInHouseFile(arg1) {
   return window['go']['ui']['App']['SetInHouseFile'](arg1);
 }
 
+export function SetLedgerNotUsed(arg1, arg2) {
+  return window['go']['ui']['App']['SetLedgerNotUsed'](arg1, arg2);
+}
+
 export function SetPostCardNumbers(arg1, arg2) {
   return window['go']['ui']['App']['SetPostCardNumbers'](arg1, arg2);
 }
@@ -576,4 +584,8 @@ export function Verify() {
 
 export function VerifyRefresh() {
   return window['go']['ui']['App']['VerifyRefresh']();
+}
+
+export function WithdrawLedger(arg1) {
+  return window['go']['ui']['App']['WithdrawLedger'](arg1);
 }

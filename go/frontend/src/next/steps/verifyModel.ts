@@ -5,12 +5,13 @@ import type { monitor, ui } from '../../wailsjs/go/models'
 export type VerifySituation = 'checking' | 'failed' | 'open' | 'ready' | 'marked' | 'waiting'
 
 // The fix of one open check: the screen draws the button.
-export type VerifyFix = 'post' | 'tracking' | 'availability' | 'read' | 'open'
+export type VerifyFix = 'post' | 'tracking' | 'availability' | 'read' | 'open' | 'ledger'
 
 export interface OpenCheck {
   check: monitor.GateCheck
   fix: VerifyFix
   label: string // the button's text
+  ledger?: string // fix 'ledger': the utility to open (phase 62c)
 }
 
 export function situation(r: ui.VerifyResult | undefined, busy: string, err: string, hotel: ui.HotelCard): VerifySituation {
@@ -52,6 +53,11 @@ export function openChecks(r: ui.VerifyResult): OpenCheck[] {
         // Without an extract nothing can be counted: it is chosen in Reservation tracking.
         out.push(r.extract ? { check: c, fix: 'post', label: 'Go to Post' } : { check: c, fix: 'tracking', label: 'Reservation tracking' })
         break
+      case 'ledgers': {
+        const l = (r.ledgers ?? []).find((x) => !x.pass)
+        out.push({ check: c, fix: 'ledger', ledger: l?.kind ?? 'guest-ledger', label: 'Go to ' + (l?.label ?? 'Guest ledger') })
+        break
+      }
       default:
         out.push({ check: c, fix: c.link === 'tracking' ? 'tracking' : 'availability', label: c.link === 'tracking' ? 'Reservation tracking' : 'Availability balance' })
     }
@@ -62,4 +68,25 @@ export function openChecks(r: ui.VerifyResult): OpenCheck[] {
 export function outcome(r: ui.VerifyResult): string {
   const open = r.checks.filter((c) => !c.pass).length
   return open === 0 ? 'Every check passes' : open + ' of ' + r.checks.length + ' checks open'
+}
+
+// ledgerActions is what can be done with a ledger (phase 62c). Go refuses the rest too: only the
+// differences of a comparison that still holds can be accepted. A ledger in use may be marked as
+// not used, and the check then says why it is not.
+export function ledgerActions(l: ui.LedgerView): { go: boolean; accept: boolean; notUsed: boolean; takeOff: boolean; withdraw: boolean } {
+  return {
+    go: true,
+    accept: l.situation === 'differs',
+    notUsed: ['notCompared', 'outdated', 'differs'].includes(l.situation),
+    takeOff: l.situation === 'notUsed' || l.situation === 'inUse',
+    withdraw: l.situation === 'accepted' || (l.situation === 'outdated' && !!l.reason),
+  }
+}
+
+// ledgerDecision says what the hotel decided about a ledger. An acceptance only counts while the
+// comparison holds; it counts again when the next one finds the same differences.
+export function ledgerDecision(l: ui.LedgerView, at: string): string {
+  if (!l.decidedAt) return ''
+  if (l.notUsed) return 'Marked as not used ' + at
+  return l.situation === 'accepted' ? 'Accepted ' + at : 'The acceptance of ' + at + ' does not count now'
 }

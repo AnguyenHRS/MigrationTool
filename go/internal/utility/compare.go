@@ -1,6 +1,8 @@
 package utility
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"sort"
 	"strings"
@@ -64,6 +66,22 @@ func (c Comparison) HasDifferences() bool {
 		}
 	}
 	return false
+}
+
+// Fingerprint names the differences of a comparison, whatever the order of its rows: the SHA-256 of
+// the rows that do not match (account, key, status, the three amounts). Verify keeps it with an
+// acceptance (phase 62c), so a new comparison with the same differences does not ask again and any
+// other difference does.
+func Fingerprint(rows []CompareRow) string {
+	var lines []string
+	for _, r := range rows {
+		if r.Status != Match {
+			lines = append(lines, strings.Join([]string{r.Account, r.Key, r.Status, r.Report, r.CSV, r.Cloud}, "\x00"))
+		}
+	}
+	sort.Strings(lines)
+	sum := sha256.Sum256([]byte(strings.Join(lines, "\n")))
+	return hex.EncodeToString(sum[:])
 }
 
 // unit is what the export and the check say about one report key: one AR invoice, one deposit,

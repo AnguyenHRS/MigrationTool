@@ -187,3 +187,27 @@ func TestVerifyChecks(t *testing.T) {
 		t.Errorf("guest %+v", gl)
 	}
 }
+
+// TestCompareFingerprint (phase 62c): the same differences have the same fingerprint in any order
+// and with any text; another amount, status or line does not; a match does not count.
+func TestCompareFingerprint(t *testing.T) {
+	a := CompareRow{Account: "AR1", Key: "INV1", Status: CloudDiffers, Report: "2.00", CSV: "2.00", Cloud: "1.00"}
+	b := CompareRow{Account: "AR1", Key: "INV2", Status: MissingInCSV, Report: "3.00"}
+	m := CompareRow{Account: "AR1", Key: "INV3", Status: Match, Report: "4.00", CSV: "4.00", Cloud: "4.00"}
+	want := Fingerprint([]CompareRow{a, b})
+	text := a
+	text.Problem, text.Page, text.Lines = "other words", 7, []int{9}
+	for name, rows := range map[string][]CompareRow{"order": {b, a}, "a match": {m, a, b}, "text and page": {text, b}} {
+		if got := Fingerprint(rows); got != want {
+			t.Errorf("%s changes the fingerprint", name)
+		}
+	}
+	amount, status, account := a, a, a
+	amount.Cloud, status.Status, account.Account = "1.50", CSVDiffers, "AR2"
+	for name, rows := range map[string][]CompareRow{"amount": {amount, b}, "status": {status, b}, "account": {account, b},
+		"one less": {a}, "twice": {a, b, b}, "none": nil} {
+		if Fingerprint(rows) == want {
+			t.Errorf("%s: same fingerprint", name)
+		}
+	}
+}

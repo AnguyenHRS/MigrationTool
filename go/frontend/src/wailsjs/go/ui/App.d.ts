@@ -41,6 +41,8 @@ export function AIUnlockXML(arg1:string):Promise<ui.AIStatus>;
 
 export function AIXMLChanges():Promise<Array<tools.XMLChange>>;
 
+export function AcceptLedger(arg1:string,arg2:string,arg3:string):Promise<void>;
+
 export function AcceptSyncFolder():Promise<void>;
 
 
@@ -225,6 +227,8 @@ export function SetGeneralSetting(arg1:string,arg2:string,arg3:boolean):Promise<
 
 export function SetInHouseFile(arg1:string):Promise<void>;
 
+export function SetLedgerNotUsed(arg1:string,arg2:boolean):Promise<void>;
+
 export function SetPostCardNumbers(arg1:boolean,arg2:string):Promise<ui.PostingSettings>;
 
 export function SetPostingSettings(arg1:ui.PostingSettings):Promise<ui.PostingSettings>;
@@ -294,3 +298,5 @@ export function Validate(arg1:string,arg2:boolean,arg3:boolean,arg4:boolean):Pro
 export function Verify():Promise<ui.VerifyResult>;
 
 export function VerifyRefresh():Promise<ui.VerifyResult>;
+
+export function WithdrawLedger(arg1:string):Promise<void>;

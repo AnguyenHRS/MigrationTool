@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -22,6 +23,7 @@ import (
 
 	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/fsutil"
+	"oxi2ohip/internal/report"
 	"oxi2ohip/internal/store"
 )
 
@@ -39,11 +41,13 @@ var hotelIDPattern = regexp.MustCompile(`^[A-Z0-9][A-Z0-9_-]{0,19}$`)
 
 // Hotel is hotel.json: which hotel and system a folder is for. Fields are in sorted key order.
 type Hotel struct {
-	Completed   *Completion `json:"completed,omitempty"` // "Mark migration complete" (phase 20h)
-	Created     string      `json:"created"`
-	HotelID     string      `json:"hotelId"`
-	MappingFrom string      `json:"mappingFrom"` // the hotel (or, for the first copy, the folder) the mapping came from
-	Production  bool        `json:"production"`
+	Completed *Completion `json:"completed,omitempty"` // "Mark migration complete" (phase 20h)
+	Created   string      `json:"created"`
+	HotelID   string      `json:"hotelId"`
+	// Ledgers: per ledger kind, "not used" or its accepted differences (phase 62c, ledgers.go).
+	Ledgers     map[string]LedgerDecision `json:"ledgers,omitempty"`
+	MappingFrom string                    `json:"mappingFrom"` // the hotel (or, for the first copy, the folder) the mapping came from
+	Production  bool                      `json:"production"`
 }
 
 // Key is the hotel's folder name, <HotelID>-UAT or <HotelID>-PRD.
@@ -59,8 +63,9 @@ func hotelKey(id string, production bool) string {
 // HotelCard is what Home and the credentials screen show of a hotel: no secret value, only
 // which keys are set (config.EnvStatus). Problem says why its commands are refused ("" = none).
 type HotelCard struct {
-	// Completed is the "migration complete" mark; PostedSinceComplete: a live post started
-	// after it, so Verify should run again (the mark stays, phase 20h).
+	// Completed is the "migration complete" mark; PostedSinceComplete: a live post started, or a
+	// ledger line was posted (phase 62c), after it, so Verify should run again (the mark stays,
+	// phase 20h).
 	Completed           *Completion `json:"completed,omitempty"`
 	PostedSinceComplete bool        `json:"postedSinceComplete"`
 	// OpenSteps: jobs not done in a marked hotel's store (phase 21d). A mark made before the
@@ -159,6 +164,26 @@ func readHotel(dir string) (Hotel, error) {
 	if h.Key() != filepath.Base(dir) {
 		return h, fmt.Errorf("%s says %s, the folder is %s", hotelFile, h.Key(), filepath.Base(dir))
 	}
+	return h, nil
+}
+
+// saveHotel changes the selected hotel's hotel.json. edit gets a copy, its Ledgers map included
+// (never nil), so the hotel in use only changes once the file is written; refused when another
+// hotel than key was selected meanwhile.
+func (a *App) saveHotel(key string, edit func(*Hotel)) (Hotel, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.hotel == nil || a.hotel.Key() != key {
+		return Hotel{}, errors.New("the hotel was switched meanwhile")
+	}
+	h := *a.hotel
+	h.Ledgers = map[string]LedgerDecision{}
+	maps.Copy(h.Ledgers, a.hotel.Ledgers)
+	edit(&h)
+	if err := writeJSON(filepath.Join(a.hotelsPath(key), hotelFile), h); err != nil {
+		return Hotel{}, err
+	}
+	a.hotel = &h
 	return h, nil
 }
 
@@ -469,8 +494,9 @@ func (a *App) card(h Hotel, selected string) HotelCard {
 	if h.Completed != nil {
 		c.Completed = h.Completed
 		c.PostedSinceComplete = postedSince(h.Completed, latestPostIn(p.Store))
-		if steps, _, err := openStepsIn(p.Store, nil); err == nil {
-			c.OpenSteps = len(steps)
+		if jobs, _, err := jobsIn(p.Store); err == nil {
+			c.OpenSteps = len(report.OpenSteps(jobs, nil))
+			c.PostedSinceComplete = c.PostedSinceComplete || postedSince(h.Completed, lastLedgerPost(ledgerPostsOf(jobs)))
 		}
 	}
 	env, err := config.ReadEnvStatus(p.Env)

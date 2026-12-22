@@ -749,6 +749,62 @@ export namespace ui {
 	        this.summary = source["summary"];
 	    }
 	}
+	export class LedgerView {
+	    kind: string;
+	    label: string;
+	    situation: string;
+	    pass: boolean;
+	    detail: string;
+	    notUsed: boolean;
+	    reason?: string;
+	    decidedAt?: string;
+	    run?: string;
+	    readAt?: string;
+	    differences: number;
+	    errors: number;
+	    leftOut: number;
+	    rows: utility.CompareRow[];
+	
+	    static createFrom(source: any = {}) {
+	        return new LedgerView(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.label = source["label"];
+	        this.situation = source["situation"];
+	        this.pass = source["pass"];
+	        this.detail = source["detail"];
+	        this.notUsed = source["notUsed"];
+	        this.reason = source["reason"];
+	        this.decidedAt = source["decidedAt"];
+	        this.run = source["run"];
+	        this.readAt = source["readAt"];
+	        this.differences = source["differences"];
+	        this.errors = source["errors"];
+	        this.leftOut = source["leftOut"];
+	        this.rows = this.convertValues(source["rows"], utility.CompareRow);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class LicenceState {
 	    machine: string;
 	    open: boolean;
@@ -1372,6 +1428,7 @@ export namespace ui {
 	    postedSinceComplete: boolean;
 	    log: string[];
 	    childAges: ChildAgeNote[];
+	    ledgers: LedgerView[];
 	
 	    static createFrom(source: any = {}) {
 	        return new VerifyResult(source);
@@ -1390,6 +1447,7 @@ export namespace ui {
 	        this.postedSinceComplete = source["postedSinceComplete"];
 	        this.log = source["log"];
 	        this.childAges = this.convertValues(source["childAges"], ChildAgeNote);
+	        this.ledgers = this.convertValues(source["ledgers"], LedgerView);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1449,6 +1507,43 @@ export namespace update {
 	        this.mapping = source["mapping"];
 	        this.name = source["name"];
 	        this.required = source["required"];
+	    }
+	}
+
+}
+
+export namespace utility {
+	
+	export class CompareRow {
+	    account?: string;
+	    cloud?: string;
+	    cloudId?: string;
+	    csv?: string;
+	    date?: string;
+	    key: string;
+	    lines?: number[];
+	    page?: number;
+	    problem?: string;
+	    report?: string;
+	    status: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new CompareRow(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.account = source["account"];
+	        this.cloud = source["cloud"];
+	        this.cloudId = source["cloudId"];
+	        this.csv = source["csv"];
+	        this.date = source["date"];
+	        this.key = source["key"];
+	        this.lines = source["lines"];
+	        this.page = source["page"];
+	        this.problem = source["problem"];
+	        this.report = source["report"];
+	        this.status = source["status"];
 	    }
 	}
 

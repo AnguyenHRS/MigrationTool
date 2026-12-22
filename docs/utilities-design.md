@@ -220,6 +220,26 @@ Guest windows count in their reservation's amount and are named in the text. A d
 from the reservation's `create` job. `compare.json` keeps the file hashes and `readAt`, so a later check can tell
 whether the comparison still holds.
 
+**The check in Step 6 Verify (phase 62c, decisions.md 2026-12-22).** "Ledgers match V5" passes when all three ledgers
+pass. It reads the newest `compare.json` of each ledger, the job store and `hotel.json`, never OPERA Cloud. The first
+row that applies decides (`internal/monitor/gate_ledgers.go`; the files are read in `internal/ui/ledgers.go`):
+
+| Situation | Result |
+| --- | --- |
+| the job store cannot be read | fails, with the error |
+| "not used", but lines were posted, or the newest comparison has V5 amounts | fails, with the number of lines |
+| "not used" otherwise | passes |
+| no comparison, or one from before 62b (no `readAt`) | fails: not compared with the V5 report |
+| `readAt` is not after the ledger's last posted line | fails: compared before the last posting |
+| the CSV or the report has another hash now, or cannot be read | fails: the file changed since the comparison |
+| no difference and nothing left out | passes |
+| accepted with a reason, and still the same differences | passes, with the counts and the reason |
+| otherwise | fails, with the number of differences, errors and lines left out |
+
+The files are those chosen on the ledger's screen; when none is chosen there, those named in `compare.json`. The
+decisions are in `hotel.json` under `ledgers`, one per ledger: `notUsed`, or `reason` with the `fingerprint` of the
+accepted differences and the `run`.
+
 ### 6b. Room status and OO/OS against the V5 Room Status report (phase 20e)
 `utility compare room-status|ooo-oos <csv> <Room_Status.txt>` (read-only; screens: "V5 report (TXT)" +
 "Check against V5 report"). The report is the V5 Room Status report saved as delimited data: tab-separated,

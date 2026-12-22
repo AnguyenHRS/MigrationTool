@@ -12,7 +12,7 @@ first, read back, and never repeat a create blindly. The gaps are at the edges o
 | Before production | Why |
 |---|---|
 | R-01 | Two V5 guests with the same details could become one permanent cloud profile, depending on timing. **Fixed (phase 61b)** |
-| F-06, R-02 | A migration can be marked complete while deposits, guest or AR balances are missing. **R-02 fixed (phase 62a)**; F-06, the Verify gate, is open (62c); the comparison it needs is ready (phase 62b) |
+| F-06, R-02 | A migration can be marked complete while deposits, guest or AR balances are missing. **R-02 fixed (phase 62a), F-06 fixed (phases 62b, 62c)** |
 | F-01 to F-05 | In-house guests: check-outs, changes, due-outs and the business date are not enforced |
 | R-13 | The last screen before the post says that no in-house guest will be checked in |
 | R-20 | Records on a rate that is not on sale on the business date were refused. **Fixed for reservations (phase 61a)**; blocks, stays and closings still are |
@@ -21,12 +21,12 @@ first, read back, and never repeat a create blindly. The gaps are at the edges o
 | R-23 | Definite blocks with pickups got a false warning that told the user to change the block. **Fixed (phase 61d)** |
 | R-04, R-10, R-11 | Something removed in V5 (a fixed charge, a room type, a closing) stays in OPERA Cloud, and the tool does not say so |
 
-- **Findings:** 3 High, 9 Medium, 12 Low (section 2). Of the 24 findings of 2026-11-21, one is closed, six are partly
-  closed and seventeen are open (section 5).
+- **Findings:** 3 High, 9 Medium, 12 Low (section 2). Of the 24 findings of 2026-11-21, two are closed (F-06 after
+  this review), six are partly closed and sixteen are open (section 5).
 - **Live proof:** all 1,484 Go tests use a fake OPERA Cloud. This review ran the real operations on HRSSG-UAT, among them
   out of service, which had never been posted before (section 3).
 - **Against Oracle:** the Accelerator loads configuration, V5OC loads data; they complement each other. Against Oracle's own
-  Data Import, V5OC does more (matching, check-in, block pickup, updates). It lacks a named sign-off and a money check
+  Data Import, V5OC does more (matching, check-in, block pickup, updates). It lacks a named sign-off; the money check it lacked is built (phase 62c)
   (section 6).
 - **Live test of this review (2026-12-22):** all batches are posted to HRSSG-UAT and read back (section 7). **46 of 50 write operations
   worked**; the other 4 are explained in section 3.
@@ -526,7 +526,7 @@ No build plan row or decision names an F number, so nobody can see from the plan
 | F-03 | In-house guest left Reserved | **Partly.** Open check-ins block the gate (21d) and 37j lists them. The in-house counts are not compared in the gate |
 | F-04 | Due-out carries the last night's amount | **Open.** `dayUseRate` still sends it |
 | F-05 | V5 business date not compared | **Open for the post.** Availability balance shows both dates; nothing stops a post |
-| F-06 | Gate has no money check | **Open.** The five checks cover reservations, availability, a fresh read and open steps. Since phase 62b `utility compare` also lists money that is only in OPERA Cloud; putting it into the gate is phase 62c |
+| F-06 | Gate has no money check | **Fixed (phases 62b, 62c).** A sixth check, "Ledgers match V5": each ledger is compared with its V5 report after its last posting, or marked not used; a difference blocks "complete" unless it is accepted with a reason. `utility compare` also lists money that is only in OPERA Cloud |
 | F-07 | Guest ledger as one charge code | **Open.** The code's tax set-up is not checked. Oracle asks for a code without generates (section 6.3) |
 | F-08 | Deposits of guests who already arrived | **Open.** Still ignored with a warning (`deposit.go:169`), whatever the amount |
 | F-09 | Reservation loses its card | **Partly.** `postCardNumbers` and `cardBrands` (39a) help; a missing card is still a warning |
@@ -626,8 +626,8 @@ Accelerator creates: its mapping files can only point at codes the PIW import ha
   exists, not its set-up (F-07). *Proposal:* show Oracle's rule on the Connection screen, and check it if a read
   returns it.
 - **D-05 Balances and room status.** In the Accelerator journey these transfers and the Pre-Go-Live Validation are done
-  by Oracle. V5OC does them as utilities, but outside the Verify gate (F-06). *Proposal:* put the ledger
-  comparison into the gate.
+  by Oracle. V5OC does them as utilities. The ledger comparison is part of the Verify gate since phase 62c
+  (F-06); the room status is not.
 - **D-06 Synchronisation after the load.** Oracle tells the user to run Synchronize Block Occupancies after blocks
   and Room Inventory Synchronization after out of order rooms. V5OC never mentions them. Whether a load through
   OHIP needs them is **not known** (Q6).
@@ -761,8 +761,8 @@ out of order 1–2 Nov 2027 and out of service 5–6 Nov 2027. Room 0109 was set
 1. ~~R-01, two V5 profiles on one cloud profile.~~ Built and proven on UAT (phase 61b).
 2. ~~R-21, the rooms of a longer definite block, and the step that cannot start again.~~ Built and proven on UAT (phase 61c).
 3. ~~R-20, the rate list with every rate, also those not on sale.~~ Built for reservations (phase 61a).
-4. F-06: ledger comparison in the Verify gate (phase 62c; the comparison itself is ready, phase 62b). ~~R-02~~, an amount that changed, is built and proven on UAT
-   (phase 62a).
+4. ~~F-06, the ledger comparison in the Verify gate.~~ Built and checked in the app on UAT (phases 62b, 62c). ~~R-02~~, an amount
+   that changed, is built and proven on UAT (phase 62a).
 5. R-13, the business date in the dry run.
 6. R-22 and R-24, then R-04, R-10 and R-11: say when something removed in V5 stays in OPERA Cloud. ~~R-23~~ is built and proven on
    UAT (phase 61d).
