@@ -2,7 +2,7 @@
 // Phase 62c: the check "Ledgers match V5" and what can be done with each ledger on Step 6.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ledgerActions, ledgerDecision, openChecks, outcome } from './verifyModel.ts'
+import { inHouseActions, ledgerActions, ledgerDecision, openChecks, outcome } from './verifyModel.ts'
 
 const check = (id: string, pass: boolean, link = '') => ({ id, label: id, pass, detail: '', link })
 const ledger = (kind: string, label: string, situation: string, pass: boolean) =>
@@ -57,4 +57,20 @@ test('an acceptance that does not count now says so, and can be withdrawn', () =
   assert.equal(ledgerActions(l('outdated', { reason: 'checked' })).withdraw, true)
   assert.equal(ledgerDecision(l('inUse', { notUsed: true }), 'today'), 'Marked as not used today')
   assert.equal(ledgerDecision(l('differs', { decidedAt: undefined }), ''), '')
+})
+
+test('the in-house check: read again when the read is old, else In-house reservations', () => {
+  const fix = (situation: string) => {
+    const r = { ...result([check('inHouse', false, 'inhouse')], []), inHouse: { situation } } as never
+    const [o] = openChecks(r)
+    return [o.fix, o.label]
+  }
+  assert.deepEqual(fix('stale'), ['read', 'Read OPERA Cloud again'])
+  for (const s of ['noExtract', 'differs', 'inUse', 'unknown']) assert.deepEqual(fix(s), ['inhouse', 'In-house reservations'], s)
+})
+
+test('only differences on a fresh read can be accepted', () => {
+  for (const s of ['noExtract', 'stale', 'inUse', 'unknown', 'matches', 'noGuests']) assert.equal(inHouseActions({ situation: s } as never).accept, false, s)
+  assert.deepEqual(inHouseActions({ situation: 'differs' } as never), { accept: true, withdraw: false })
+  assert.deepEqual(inHouseActions({ situation: 'accepted', reason: 'seen' } as never), { accept: false, withdraw: true })
 })

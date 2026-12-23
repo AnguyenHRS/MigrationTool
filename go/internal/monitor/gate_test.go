@@ -33,6 +33,7 @@ func passingGate() GateInput {
 		LastPost:         postAt,
 		ExtractTime:      extractAt,
 		Ledgers:          passingLedgers(),
+		InHouse:          passingInHouse(),
 	}
 }
 
@@ -51,8 +52,8 @@ func TestGatePasses(t *testing.T) {
 	if !r.Complete || len(failing(r)) != 0 {
 		t.Fatalf("want complete, failing %v: %+v", failing(r), r.Checks)
 	}
-	if len(r.Checks) != 6 {
-		t.Fatalf("want 6 checks, got %d", len(r.Checks))
+	if len(r.Checks) != 7 {
+		t.Fatalf("want 7 checks, got %d", len(r.Checks))
 	}
 }
 

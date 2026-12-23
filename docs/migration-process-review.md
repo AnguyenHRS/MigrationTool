@@ -13,7 +13,7 @@ first, read back, and never repeat a create blindly. The gaps are at the edges o
 |---|---|
 | R-01 | Two V5 guests with the same details could become one permanent cloud profile, depending on timing. **Fixed (phase 61b)** |
 | F-06, R-02 | A migration can be marked complete while deposits, guest or AR balances are missing. **R-02 fixed (phase 62a), F-06 fixed (phases 62b, 62c)** |
-| F-01 to F-05 | In-house guests: check-outs, changes, due-outs and the business date are not enforced |
+| F-01 to F-05 | In-house guests: check-outs, changes, due-outs and the business date are not enforced. **F-01 to F-03 fixed (phase 62g); F-04 and F-05 open** |
 | R-13 | The last screen before the post says that no in-house guest will be checked in. **Fixed (phase 62d)** |
 | R-20 | Records on a rate that is not on sale on the business date were refused. **Fixed for reservations (phase 61a)**; blocks, stays and closings still are |
 | R-21 | A definite block that gets longer in V5 gets nights without rooms, and later runs cannot repair it. **Fixed (phase 61c)** |
@@ -534,9 +534,9 @@ No build plan row or decision names an F number, so nobody can see from the plan
 
 | ID | Subject | State today |
 |---|---|---|
-| F-01 | V5 check-outs after the export | **Partly.** In-house tracking (37j) lists guests in house only in OPERA Cloud (`extra`). The Verify gate does not use it |
-| F-02 | In-house changes after the export | **Partly.** 37j lists the differences (dates, room, rate code; not the amount). Not in the gate |
-| F-03 | In-house guest left Reserved | **Partly.** Open check-ins block the gate (21d) and 37j lists them. The in-house counts are not compared in the gate |
+| F-01 | V5 check-outs after the export | **Fixed (phase 62g).** The check "In house matches V5" blocks on a guest in house only in OPERA Cloud, unless accepted with a reason |
+| F-02 | In-house changes after the export | **Fixed (phase 62g), amounts excepted.** The differences 37j finds (dates, room, room types, rate code, block, share) block the gate; nightly amounts are not compared |
+| F-03 | In-house guest left Reserved | **Fixed (phase 62g).** A V5 in-house guest not posted, not checked in or not in house blocks the gate, read after the last post |
 | F-04 | Due-out carries the last night's amount | **Open.** `dayUseRate` still sends it |
 | F-05 | V5 business date not compared | **Open for the post.** Availability balance shows both dates; nothing stops a post |
 | F-06 | Gate has no money check | **Fixed (phases 62b, 62c).** A sixth check, "Ledgers match V5": each ledger is compared with its V5 report after its last posting, or marked not used; a difference blocks "complete" unless it is accepted with a reason. `utility compare` also lists money that is only in OPERA Cloud |

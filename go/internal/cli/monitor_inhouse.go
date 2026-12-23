@@ -18,7 +18,8 @@ import (
 	"oxi2ohip/internal/v5extract"
 )
 
-const monitorInHouseUsage = "usage: oxi2ohip monitor inhouse <in-house extract.csv|.xlsx> [--refresh]"
+const monitorInHouseUsage = "usage: oxi2ohip monitor inhouse <in-house extract.csv|.xlsx> [--refresh]\n" +
+	"       oxi2ohip monitor inhouse --refresh   (read OPERA Cloud's in-house list only)"
 
 // inHouseOutput is the command's JSON: in-house tracking plus where it was written.
 type inHouseOutput struct {
@@ -31,7 +32,8 @@ type inHouseOutput struct {
 // runMonitorInHouse handles `monitor inhouse` (phase 37j): the V5 in-house extract
 // (RESV_STATUS CHECKED IN) compared with the job store and the saved in-house read-back.
 // Offline unless --refresh: then OPERA Cloud's in-house list and business date are read through
-// a read-only client (GETs only) and saved first. It never posts.
+// a read-only client (GETs only) and saved first. Without an extract --refresh only reads and
+// saves (phase 62g: a hotel with no guests in house has no extract to give). It never posts.
 func runMonitorInHouse(ctx context.Context, args []string, g *globals, stdout, stderr io.Writer) int {
 	fail := func(err error) int {
 		fmt.Fprintln(stderr, "monitor:", err)
@@ -48,6 +50,9 @@ func runMonitorInHouse(ctx context.Context, args []string, g *globals, stdout, s
 			return exitError
 		}
 		pos = pos[:1]
+	}
+	if len(pos) == 0 && *refresh {
+		return readInHouseOnly(ctx, g, stdout, stderr)
 	}
 	if len(pos) != 1 || fs.NArg() != 0 {
 		fmt.Fprintln(stderr, monitorInHouseUsage)
@@ -119,6 +124,32 @@ func runMonitorInHouse(ctx context.Context, args []string, g *globals, stdout, s
 	}
 	if h.Summary.NeedAttention > 0 {
 		return exitProblems
+	}
+	return exitOK
+}
+
+// readInHouseOnly is `monitor inhouse --refresh` without an extract.
+func readInHouseOnly(ctx context.Context, g *globals, stdout, stderr io.Writer) int {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
+	defer cancel()
+	run, err := refreshInHouse(ctx, g, stderr)
+	var read *store.InHouseRead
+	if err == nil {
+		var st *store.Store
+		if st, err = store.OpenReadOnly(g.store); err == nil {
+			read, _, err = st.InHouseReadback(ctx)
+			st.Close()
+		}
+	}
+	if err == nil {
+		err = writeJSON(stdout, struct {
+			Read *store.InHouseRead `json:"read"`
+			Run  string             `json:"run"`
+		}{read, run})
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, "monitor:", err)
+		return exitError
 	}
 	return exitOK
 }

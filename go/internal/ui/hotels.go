@@ -44,6 +44,8 @@ type Hotel struct {
 	Completed *Completion `json:"completed,omitempty"` // "Mark migration complete" (phase 20h)
 	Created   string      `json:"created"`
 	HotelID   string      `json:"hotelId"`
+	// InHouse: "no guests in house" or the accepted differences (phase 62g, verify_inhouse.go).
+	InHouse *InHouseDecision `json:"inHouse,omitempty"`
 	// Ledgers: per ledger kind, "not used" or its accepted differences (phase 62c, ledgers.go).
 	Ledgers     map[string]LedgerDecision `json:"ledgers,omitempty"`
 	MappingFrom string                    `json:"mappingFrom"` // the hotel (or, for the first copy, the folder) the mapping came from

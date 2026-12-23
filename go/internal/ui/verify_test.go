@@ -172,7 +172,7 @@ func TestVerifyAndMarkComplete(t *testing.T) {
 
 	// Phase 62c (F-06): the ledgers were never compared nor marked as not used. Before 62c every
 	// check passed here.
-	if _, err := a.MarkComplete("hrssg"); err == nil || err.Error() != "the migration is not complete: Ledgers match V5" {
+	if _, err := a.MarkComplete("hrssg"); err == nil || err.Error() != "the migration is not complete: Ledgers match V5; In house matches V5" {
 		t.Fatalf("marked with the ledgers not checked: %v", err)
 	}
 	for _, l := range ledgers {
@@ -180,6 +180,22 @@ func TestVerifyAndMarkComplete(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Phase 62g: the guests in house were not checked either. The mark "no guests in house" needs
+	// a read of OPERA Cloud that shows nobody.
+	if _, err := a.MarkComplete("hrssg"); err == nil || err.Error() != "the migration is not complete: In house matches V5" {
+		t.Fatalf("marked with the guests in house not checked: %v", err)
+	}
+	if err := a.SetNoGuestsInHouse(true); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := a.Verify(); err != nil || r.InHouse.Situation != monitor.InHouseStale {
+		t.Fatalf("never read: %+v %v", r.InHouse, err)
+	}
+	st, _ = store.Open(storePath)
+	if err := st.ReplaceInHouseReadback(ctx, "r1", "2026-11-09", nil); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
 	if _, err := a.MarkComplete("OTHER"); err == nil {
 		t.Fatal("marked without the Hotel ID")
 	}
@@ -190,8 +206,11 @@ func TestVerifyAndMarkComplete(t *testing.T) {
 	if card.Completed == nil || card.PostedSinceComplete || card.OpenSteps != 0 || !strings.Contains(card.Completed.Summary, "2 future reservations posted") {
 		t.Fatalf("card %+v", card.Completed)
 	}
+	if !strings.Contains(card.Completed.Summary, "In house: No guests in house") {
+		t.Fatalf("summary %q", card.Completed.Summary)
+	}
 	raw, _ := os.ReadFile(filepath.Join(root, hotelsDir, "HRSSG-UAT", hotelFile))
-	if !strings.Contains(string(raw), `"completed"`) {
+	if !strings.Contains(string(raw), `"completed"`) || !strings.Contains(string(raw), `"noGuests": true`) {
 		t.Fatalf("hotel.json without the mark: %s", raw)
 	}
 	if h, err := readHotel(filepath.Join(root, hotelsDir, "HRSSG-UAT")); err != nil || h.Completed == nil {
@@ -244,6 +263,93 @@ func TestVerifyAndMarkComplete(t *testing.T) {
 	}
 	if r.Complete || r.Checks[3].Pass || !r.PostedSinceComplete || r.Completed == nil {
 		t.Fatalf("stale read passed: %+v", r)
+	}
+}
+
+// TestVerifyInHouse (phase 62g): the differences of the in-house comparison are listed, accepted
+// with a reason for exactly those rows, and asked again when they change.
+func TestVerifyInHouse(t *testing.T) {
+	root := legacySetup(t)
+	a, f := hotelsApp(t, root)
+	storePath := filepath.Join(root, hotelsDir, "HRSSG-UAT", "store", "store.db")
+	os.Remove(storePath) // the legacy fixture's placeholder bytes
+	extract := filepath.Join(root, "in", "inhouse.csv")
+	os.WriteFile(extract, []byte("x"), 0o644)
+	old := time.Now().Add(-time.Hour)
+	os.Chtimes(extract, old, old)
+	if err := a.SetInHouseFile(extract); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	st, err := store.Open(storePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ReplaceInHouseReadback(ctx, "r1", "2026-11-09", []store.Readback{{DstID: "902"}}); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	extra := `{"summary":{"inV5":1,"ok":1,"needAttention":1,"byState":{"extra":1}},"rows":[` +
+		`{"state":"extra","ocId":"%s","room":"0102","fields":[]},{"state":"inHouse","v5Id":"1","ocId":"901","fields":[]}]}`
+	f.inhouse = fmt.Sprintf(extra, "902")
+
+	r, err := a.Verify()
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := r.InHouse
+	if v.Pass || v.Situation != monitor.InHouseDiffers || len(v.Rows) != 1 || v.Rows[0].OCID != "902" || v.Fingerprint == "" ||
+		r.Checks[6].ID != monitor.CheckInHouse || r.Checks[6].Pass {
+		t.Fatalf("%+v %+v", v, r.Checks)
+	}
+	if err := a.AcceptInHouse(v.Fingerprint, " "); err == nil {
+		t.Fatal("accepted without a reason")
+	}
+	if err := a.AcceptInHouse("other", "a walk-in"); err == nil || !strings.Contains(err.Error(), "changed") {
+		t.Fatalf("accepted other differences: %v", err)
+	}
+	if err := a.AcceptInHouse(v.Fingerprint, "a walk-in"); err != nil {
+		t.Fatal(err)
+	}
+	h, err := readHotel(filepath.Join(root, hotelsDir, "HRSSG-UAT"))
+	if err != nil || h.InHouse == nil || h.InHouse.Reason != "a walk-in" {
+		t.Fatalf("hotel.json: %+v %v", h.InHouse, err)
+	}
+	if r, err := a.Verify(); err != nil || !r.InHouse.Pass || r.InHouse.Situation != monitor.InHouseAccepted || r.InHouse.Reason != "a walk-in" {
+		t.Fatalf("%+v %v", r.InHouse, err)
+	}
+	f.inhouse = fmt.Sprintf(extra, "903")
+	if r, err := a.Verify(); err != nil || r.InHouse.Pass || r.InHouse.Reason != "" {
+		t.Fatalf("another guest passed: %+v %v", r.InHouse, err)
+	}
+	f.inhouse = fmt.Sprintf(extra, "902")
+	if err := a.WithdrawInHouse(); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := a.Verify(); err != nil || r.InHouse.Pass {
+		t.Fatalf("after withdraw: %+v %v", r.InHouse, err)
+	}
+	// Read back again reads the in-house list: with the extract, and alone without one.
+	for _, want := range []string{extract, ""} {
+		if err := a.SetInHouseFile(want); err != nil {
+			t.Fatal(err)
+		}
+		f.calls = nil
+		if _, err := a.VerifyRefresh(); err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, c := range f.calls {
+			if i := slices.Index(c, "inhouse"); i >= 0 && slices.Contains(c, "--refresh") {
+				found = true
+				if (want != "") != slices.Contains(c[i:], want) {
+					t.Errorf("extract %q: %v", want, c[i:])
+				}
+			}
+		}
+		if !found {
+			t.Errorf("extract %q: the in-house list was not read: %v", want, f.calls)
+		}
 	}
 }
 

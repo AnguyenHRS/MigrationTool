@@ -78,7 +78,7 @@ func TestGateLedgers(t *testing.T) {
 			tc.edit(&in.Ledgers[i])
 			t.Run(tc.name+"/"+in.Ledgers[i].Label, func(t *testing.T) {
 				r := Gate(in)
-				l, c := r.Ledgers[i], r.Checks[len(r.Checks)-1]
+				l, c := r.Ledgers[i], r.Checks[5]
 				if l.Situation != tc.situation || l.Pass != tc.pass || l.Detail != tc.detail {
 					t.Errorf("ledger %+v, want %s %v %q", l, tc.situation, tc.pass, tc.detail)
 				}
@@ -100,13 +100,13 @@ func TestGateLedgers(t *testing.T) {
 func TestGateLedgersUnknown(t *testing.T) {
 	in := passingGate()
 	in.Ledgers = nil
-	if r := Gate(in); r.Complete || r.Checks[len(r.Checks)-1].Pass {
+	if r := Gate(in); r.Complete || r.Checks[5].Pass {
 		t.Errorf("no ledgers passed: %+v", r.Checks)
 	}
 	in = passingGate()
 	in.LedgersError = "file is not a database"
 	r := Gate(in)
-	if c := r.Checks[len(r.Checks)-1]; r.Complete || c.Pass || c.Detail != "The job store could not be read: file is not a database" {
+	if c := r.Checks[5]; r.Complete || c.Pass || c.Detail != "The job store could not be read: file is not a database" {
 		t.Errorf("unreadable store: %+v", c)
 	}
 	for _, l := range r.Ledgers {

@@ -1,8 +1,9 @@
-// Step 6 Verify (phase 20h; for the casual user, phase 20q): the completion gate. Six checks:
+// Step 6 Verify (phase 20h; for the casual user, phase 20q): the completion gate. Seven checks:
 // every future reservation posted, every V5 booking of the availability report found in the
 // extract file, OPERA Cloud's availability matches V5, the OPERA Cloud read is newer than the
 // last post and the extract, no open steps in the job store (phase 21d; its list opens from
-// the button Open steps (N)), and the ledgers match V5 (phase 62c; Ledgers.tsx). One card follows
+// the button Open steps (N)), the ledgers match V5 (phase 62c; Ledgers.tsx), and the guests in
+// house match V5 (phase 62g; InHouseCheck.tsx). One card follows
 // the situation (checking, failed, checks open, every check passes, marked); the open checks are
 // listed with one fix each, the read of OPERA Cloud first. The offline check runs by itself when
 // the step opens; reading OPERA Cloud (GETs only) never starts by itself. "Mark migration
@@ -14,12 +15,13 @@ import { App, errorText } from '../../api'
 import type { ui } from '../../wailsjs/go/models'
 import { Log } from '../../components'
 import { Attention, Disclose, Pill, StepHead, savedAt, useFileTimes } from '../parts'
+import InHouseCheck from './InHouseCheck'
 import Ledgers from './Ledgers'
 import OpenSteps, { OpenStepsButton, useOpenSteps } from './OpenSteps'
 import ManualResolve from '../post/ManualResolve'
 import { openChecks, outcome, situation, verifyAgain, verifyAgainText, type VerifyFix } from './verifyModel'
 
-export type VerifyLink = 'tracking' | 'availability'
+export type VerifyLink = 'tracking' | 'availability' | 'inhouse'
 
 const leftKinds: Record<string, string> = {
   ignore: 'Ignore',
@@ -119,7 +121,7 @@ export default function Verify(props: {
         busy
           ? `Wait: ${busy}`
           : f === 'read'
-          ? 'Read the reservations and the availability from OPERA Cloud again (read-only), then check'
+          ? 'Read the reservations, the availability and the guests in house from OPERA Cloud again (read-only), then check'
           : f === 'post'
             ? 'Step 5: post the records not sent yet'
             : f === 'open'
@@ -153,7 +155,7 @@ export default function Verify(props: {
         {(sit === 'checking' || sit === 'waiting') && (
           <div className="n-row">
             <Pill tone="idle">{busy || 'Checking…'}</Pill>
-            <span>{busy === 'Reading OPERA Cloud…' ? 'Reading the reservations and the availability from OPERA Cloud (read-only)' : busy === 'Marking…' ? 'Storing the mark with the hotel' : 'Checking the six completion checks (no cloud call)'}</span>
+            <span>{busy === 'Reading OPERA Cloud…' ? 'Reading the reservations, the availability and the guests in house from OPERA Cloud (read-only)' : busy === 'Marking…' ? 'Storing the mark with the hotel' : 'Checking the seven completion checks (no cloud call)'}</span>
             {busy && busy !== 'Marking…' && (
               <button type="button" className="n-btn" onClick={() => App.Cancel()} title="Stop the check; nothing is changed">
                 Stop
@@ -264,6 +266,8 @@ export default function Verify(props: {
       />
 
       {r && <Ledgers ledgers={r.ledgers ?? []} busy={busy} onGo={props.onLedger} onChanged={() => run(false)} />}
+
+      {r?.inHouse && <InHouseCheck v={r.inHouse} busy={busy} onGo={() => props.onGo('inhouse')} onChanged={() => run(false)} />}
 
       {r && (r.childAges ?? []).length > 0 && (
         <Disclose

@@ -38,6 +38,7 @@ type fakeCLI struct {
 	postOut  string         // utility post output instead (phase 20e: the rows a post leaves)
 	tracking string         // monitor reservations output (phase 20h)
 	avail    string         // monitor availability output (phase 20h)
+	inhouse  string         // monitor inhouse output (phase 62g)
 }
 
 func (f *fakeCLI) run(_ context.Context, args []string, stdout, stderr io.Writer) int {
@@ -80,7 +81,9 @@ func (f *fakeCLI) run(_ context.Context, args []string, stdout, stderr io.Writer
 		fmt.Fprintln(stderr, "reservation 1: created 900")
 		fmt.Fprint(stdout, `{"mode":"post"}`)
 	case "monitor":
-		if slices.Contains(args, "reservations") {
+		if slices.Contains(args, "inhouse") {
+			fmt.Fprint(stdout, cmp.Or(f.inhouse, "{}"))
+		} else if slices.Contains(args, "reservations") {
 			fmt.Fprint(stdout, cmp.Or(f.tracking, "{}"))
 		} else {
 			fmt.Fprint(stdout, cmp.Or(f.avail, "{}"))

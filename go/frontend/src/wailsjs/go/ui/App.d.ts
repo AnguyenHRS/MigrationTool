@@ -41,10 +41,11 @@ export function AIUnlockXML(arg1:string):Promise<ui.AIStatus>;
 
 export function AIXMLChanges():Promise<Array<tools.XMLChange>>;
 
+export function AcceptInHouse(arg1:string,arg2:string):Promise<void>;
+
 export function AcceptLedger(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function AcceptSyncFolder():Promise<void>;
-
 
 export function AddHotel(arg1:ui.AddHotelRequest):Promise<ui.HotelCard>;
 
@@ -95,7 +96,6 @@ export function FailedFiles(arg1:string):Promise<Array<ui.FailedFile>>;
 export function FileTimes(arg1:Array<string>):Promise<Array<string>>;
 
 export function FolderFiles(arg1:string,arg2:boolean):Promise<number>;
-
 
 export function GeneralSettings():Promise<Array<ui.SettingRow>>;
 
@@ -229,6 +229,8 @@ export function SetInHouseFile(arg1:string):Promise<void>;
 
 export function SetLedgerNotUsed(arg1:string,arg2:boolean):Promise<void>;
 
+export function SetNoGuestsInHouse(arg1:boolean):Promise<void>;
+
 export function SetPostCardNumbers(arg1:boolean,arg2:string):Promise<ui.PostingSettings>;
 
 export function SetPostingSettings(arg1:ui.PostingSettings):Promise<ui.PostingSettings>;
@@ -298,5 +300,7 @@ export function Validate(arg1:string,arg2:boolean,arg3:boolean,arg4:boolean):Pro
 export function Verify():Promise<ui.VerifyResult>;
 
 export function VerifyRefresh():Promise<ui.VerifyResult>;
+
+export function WithdrawInHouse():Promise<void>;
 
 export function WithdrawLedger(arg1:string):Promise<void>;

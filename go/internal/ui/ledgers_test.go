@@ -273,6 +273,11 @@ func TestHotelLedgersKept(t *testing.T) {
 	os.Chtimes(extract, old, old)
 	h.must(h.a.SetAvailabilityInputs(AvailabilityFiles{Report: avail}))
 	h.must(h.a.SetTrackingFiles(extract, ""))
+	st, err := store.Open(h.storePath()) // the guests in house (62g): none
+	h.must(err)
+	h.must(st.ReplaceInHouseReadback(context.Background(), "r1", "2026-11-09", nil))
+	st.Close()
+	h.must(h.a.SetNoGuestsInHouse(true))
 	card, err := h.a.MarkComplete("HRSSG")
 	h.must(err)
 	for _, s := range []string{"Guest ledger: not used", "Deposit ledger: not used", "AR ledger: 1 difference, accepted: paid in V5"} {

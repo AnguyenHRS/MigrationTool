@@ -5,7 +5,7 @@ import type { monitor, ui } from '../../wailsjs/go/models'
 export type VerifySituation = 'checking' | 'failed' | 'open' | 'ready' | 'marked' | 'waiting'
 
 // The fix of one open check: the screen draws the button.
-export type VerifyFix = 'post' | 'tracking' | 'availability' | 'read' | 'open' | 'ledger'
+export type VerifyFix = 'post' | 'tracking' | 'availability' | 'read' | 'open' | 'ledger' | 'inhouse'
 
 export interface OpenCheck {
   check: monitor.GateCheck
@@ -58,6 +58,10 @@ export function openChecks(r: ui.VerifyResult): OpenCheck[] {
         out.push({ check: c, fix: 'ledger', ledger: l?.kind ?? 'guest-ledger', label: 'Go to ' + (l?.label ?? 'Guest ledger') })
         break
       }
+      case 'inHouse':
+        // An old read is fixed by reading again; everything else on In-house reservations.
+        out.push(r.inHouse?.situation === 'stale' ? { check: c, fix: 'read', label: 'Read OPERA Cloud again' } : { check: c, fix: 'inhouse', label: 'In-house reservations' })
+        break
       default:
         out.push({ check: c, fix: c.link === 'tracking' ? 'tracking' : 'availability', label: c.link === 'tracking' ? 'Reservation tracking' : 'Availability balance' })
     }
@@ -68,6 +72,12 @@ export function openChecks(r: ui.VerifyResult): OpenCheck[] {
 export function outcome(r: ui.VerifyResult): string {
   const open = r.checks.filter((c) => !c.pass).length
   return open === 0 ? 'Every check passes' : open + ' of ' + r.checks.length + ' checks open'
+}
+
+// inHouseActions is what can be decided on the guests in house (phase 62g). Only the differences
+// of a comparison on a fresh read can be accepted; an acceptance that holds can be withdrawn.
+export function inHouseActions(v: ui.InHouseView): { accept: boolean; withdraw: boolean } {
+  return { accept: v.situation === 'differs', withdraw: !!v.reason }
 }
 
 // ledgerActions is what can be done with a ledger (phase 62c). Go refuses the rest too: only the

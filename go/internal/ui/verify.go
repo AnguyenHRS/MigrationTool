@@ -52,6 +52,8 @@ type VerifyResult struct {
 	ChildAges []ChildAgeNote `json:"childAges"`
 	// Ledgers are the guest, deposit and AR ledger behind the check "Ledgers match V5" (62c).
 	Ledgers []LedgerView `json:"ledgers"`
+	// InHouse are the guests in house behind the check "In house matches V5" (62g).
+	InHouse InHouseView `json:"inHouse"`
 }
 
 // ChildAgeNote is one reservation's child age adjusted or assumed.
@@ -69,8 +71,8 @@ func (a *App) Verify() (VerifyResult, error) {
 	return a.verify(false)
 }
 
-// VerifyRefresh reads OPERA Cloud again first (reservations by arrival, then availability; GETs
-// only), then runs the gate.
+// VerifyRefresh reads OPERA Cloud again first (reservations by arrival, availability, the guests
+// in house; GETs only), then runs the gate.
 func (a *App) VerifyRefresh() (VerifyResult, error) {
 	if err := a.licensed(); err != nil {
 		return VerifyResult{}, err
@@ -120,6 +122,14 @@ func (a *App) verify(refresh bool) (VerifyResult, error) {
 		}
 	}
 
+	if refresh {
+		log, err := a.refreshInHouse()
+		r.Log = append(r.Log, log...)
+		if err != nil {
+			return r, err
+		}
+	}
+
 	last := a.latestPost()
 	in.LastPost = last
 	if !last.IsZero() {
@@ -140,9 +150,12 @@ func (a *App) verify(refresh bool) (VerifyResult, error) {
 	}
 	posts := ledgerPostsOf(jobs)
 	in.Ledgers, r.Ledgers = a.ledgerStates(posts)
+	var inHouse InHouseView
+	in.InHouse, inHouse = a.inHouseState(last, jobs, err)
 	g := monitor.Gate(in)
 	r.Checks, r.LeftOut, r.Complete = g.Checks, g.LeftOut, g.Complete
 	r.Ledgers = viewLedgers(r.Ledgers, g.Ledgers)
+	r.InHouse = inHouseOutcome(inHouse, in.InHouse)
 
 	a.mu.Lock()
 	if a.hotel != nil {
@@ -360,7 +373,7 @@ func (a *App) MarkComplete(confirm string) (HotelCard, error) {
 		return HotelCard{}, errors.New("the migration is not complete: " + strings.Join(open, "; "))
 	}
 	c := &Completion{At: time.Now().UTC().Format(time.RFC3339), LastPost: r.LastPost,
-		Summary: completionSummary(r.Posted, len(r.LeftOut), r.Ledgers)}
+		Summary: completionSummary(r.Posted, len(r.LeftOut), r.Ledgers, r.InHouse)}
 	nh, err := a.saveHotel(h.Key(), func(n *Hotel) { n.Completed = c })
 	if err != nil {
 		return HotelCard{}, err
@@ -368,8 +381,9 @@ func (a *App) MarkComplete(confirm string) (HotelCard, error) {
 	return a.card(nh, nh.Key()), nil
 }
 
-// completionSummary also names each ledger that passed by a decision of the hotel (phase 62c).
-func completionSummary(posted, left int, ledgers []LedgerView) string {
+// completionSummary also names each ledger that passed by a decision of the hotel (phase 62c),
+// and the guests in house when the hotel said it has none or accepted differences (62g).
+func completionSummary(posted, left int, ledgers []LedgerView, inHouse InHouseView) string {
 	s := plural(posted, "future reservation posted", "future reservations posted")
 	if left > 0 {
 		s += "; " + plural(left, "record left out on purpose", "records left out on purpose")
@@ -378,6 +392,9 @@ func completionSummary(posted, left int, ledgers []LedgerView) string {
 		if l.Situation == monitor.LedgerNotUsed || l.Situation == monitor.LedgerAccepted {
 			s += "; " + l.Label + ": " + l.Detail
 		}
+	}
+	if inHouse.Situation == monitor.InHouseNone || inHouse.Situation == monitor.InHouseAccepted {
+		s += "; In house: " + strings.TrimSuffix(inHouse.Detail, ".")
 	}
 	return s
 }

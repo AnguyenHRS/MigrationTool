@@ -70,7 +70,7 @@ interface InHouseOut {
   key?: { column: string; warning?: string };
 }
 
-const stateText: Record<State, string> = {
+export const stateText: Record<State, string> = {
   notPosted: "Not posted",
   checkInOpen: "Not checked in",
   notInHouse: "Not in house in OPERA Cloud",

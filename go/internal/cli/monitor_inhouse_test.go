@@ -4,14 +4,75 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"oxi2ohip/internal/store"
 )
+
+// TestMonitorInHouseReadOnly (phase 62g): --refresh without an extract reads the business date and
+// the in-house list with GETs only and saves them. The host is a made-up UAT name whose every
+// connection goes to the local fake server.
+func TestMonitorInHouseReadOnly(t *testing.T) {
+	var mu sync.Mutex
+	var calls []string
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		calls = append(calls, r.Method+" "+r.URL.Path)
+		mu.Unlock()
+		switch {
+		case r.URL.Path == "/oauth/v1/tokens":
+			fmt.Fprint(w, `{"access_token":"tok","expires_in":3600}`)
+		case strings.HasSuffix(r.URL.Path, "/businessDate"):
+			fmt.Fprint(w, `{"hotels":[{"hotelId":"AJM","businessDate":"2026-11-25"}]}`)
+		case strings.HasSuffix(r.URL.Path, "/reservations"):
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			http.Error(w, "unexpected", http.StatusTeapot)
+		}
+	})
+	srv := httptest.NewTLSServer(mux)
+	t.Cleanup(srv.Close)
+	transport := srv.Client().Transport.(*http.Transport).Clone()
+	transport.TLSClientConfig.ServerName = "example.com" // a name of the test certificate
+	transport.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
+	}
+	old := newHTTPClient
+	newHTTPClient = func() *http.Client { return &http.Client{Transport: transport} }
+	t.Cleanup(func() { newHTTPClient = old })
+	env := writeEnv(t, "https://fake.oc-test.com", "")
+	storePath := filepath.Join(t.TempDir(), "runs", "store.db")
+
+	var stdout, stderr bytes.Buffer
+	code := run(context.Background(), []string{"--env", env, "--store", storePath, "monitor", "inhouse", "--refresh"}, &stdout, &stderr)
+	if code != exitOK {
+		t.Fatalf("exit %d: %s", code, stderr.String())
+	}
+	var out struct {
+		Read *store.InHouseRead
+		Run  string
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Read == nil || out.Read.Count != 0 || out.Read.BusinessDate != "2026-11-25" || out.Run == "" {
+		t.Errorf("%+v %q", out.Read, out.Run)
+	}
+	for _, c := range calls {
+		if strings.HasSuffix(c, "/reservations") && !strings.HasPrefix(c, "GET ") {
+			t.Errorf("not a GET: %s", c)
+		}
+	}
+}
 
 // TestMonitorInHouseOffline (37j): without --refresh nothing is sent and no .env is needed;
 // inhouse.json and inhouse.csv hold IDs, rooms and states, no guest data; exit 1 while a
@@ -77,7 +138,7 @@ func TestMonitorInHouseOffline(t *testing.T) {
 }
 
 func TestMonitorInHouseUsage(t *testing.T) {
-	for _, args := range [][]string{{"monitor", "inhouse"}, {"monitor", "inhouse", "a.csv", "b.csv"}} {
+	for _, args := range [][]string{{"monitor", "inhouse"}, {"monitor", "inhouse", "--refresh", "a.csv", "b.csv"}, {"monitor", "inhouse", "a.csv", "b.csv"}} {
 		var stdout, stderr bytes.Buffer
 		if code := run(context.Background(), args, &stdout, &stderr); code != exitError || !strings.Contains(stderr.String(), "monitor inhouse") {
 			t.Errorf("%v: exit %d, %s", args, code, stderr.String())

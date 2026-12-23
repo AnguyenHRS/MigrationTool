@@ -213,6 +213,24 @@ export namespace mapping {
 
 export namespace monitor {
 	
+	export class Field {
+	    name: string;
+	    v5: string;
+	    oc: string;
+	    same: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Field(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.v5 = source["v5"];
+	        this.oc = source["oc"];
+	        this.same = source["same"];
+	    }
+	}
 	export class GateCheck {
 	    id: string;
 	    label: string;
@@ -232,6 +250,62 @@ export namespace monitor {
 	        this.detail = source["detail"];
 	        this.link = source["link"];
 	    }
+	}
+	export class InHouseRow {
+	    state: string;
+	    v5Id?: string;
+	    v5Confirmation?: string;
+	    ocId?: string;
+	    ocConfirmation?: string;
+	    room: string;
+	    arrival: string;
+	    departure: string;
+	    shareId?: string;
+	    problems: string[];
+	    issue: string;
+	    next?: string;
+	    link?: string;
+	    fields: Field[];
+	
+	    static createFrom(source: any = {}) {
+	        return new InHouseRow(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.state = source["state"];
+	        this.v5Id = source["v5Id"];
+	        this.v5Confirmation = source["v5Confirmation"];
+	        this.ocId = source["ocId"];
+	        this.ocConfirmation = source["ocConfirmation"];
+	        this.room = source["room"];
+	        this.arrival = source["arrival"];
+	        this.departure = source["departure"];
+	        this.shareId = source["shareId"];
+	        this.problems = source["problems"];
+	        this.issue = source["issue"];
+	        this.next = source["next"];
+	        this.link = source["link"];
+	        this.fields = this.convertValues(source["fields"], Field);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class LeftOut {
 	    kind: string;
@@ -732,6 +806,54 @@ export namespace ui {
 	        this.ocStatus = source["ocStatus"];
 	        this.issue = source["issue"];
 	    }
+	}
+	export class InHouseView {
+	    situation: string;
+	    pass: boolean;
+	    detail: string;
+	    extract: string;
+	    readAt?: string;
+	    noGuests: boolean;
+	    reason?: string;
+	    decidedAt?: string;
+	    fingerprint?: string;
+	    rows: monitor.InHouseRow[];
+	
+	    static createFrom(source: any = {}) {
+	        return new InHouseView(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.situation = source["situation"];
+	        this.pass = source["pass"];
+	        this.detail = source["detail"];
+	        this.extract = source["extract"];
+	        this.readAt = source["readAt"];
+	        this.noGuests = source["noGuests"];
+	        this.reason = source["reason"];
+	        this.decidedAt = source["decidedAt"];
+	        this.fingerprint = source["fingerprint"];
+	        this.rows = this.convertValues(source["rows"], monitor.InHouseRow);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class LastRun {
 	    mode: string;
@@ -1429,6 +1551,7 @@ export namespace ui {
 	    log: string[];
 	    childAges: ChildAgeNote[];
 	    ledgers: LedgerView[];
+	    inHouse: InHouseView;
 	
 	    static createFrom(source: any = {}) {
 	        return new VerifyResult(source);
@@ -1448,6 +1571,7 @@ export namespace ui {
 	        this.log = source["log"];
 	        this.childAges = this.convertValues(source["childAges"], ChildAgeNote);
 	        this.ledgers = this.convertValues(source["ledgers"], LedgerView);
+	        this.inHouse = this.convertValues(source["inHouse"], InHouseView);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

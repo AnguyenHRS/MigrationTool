@@ -14,8 +14,9 @@ import (
 // OPERA Cloud read is newer than the last post and the extract. Records left out on purpose
 // (Ignore, superseded, shares of 3+ legs, not sent by choice) do not block: they are listed
 // apart with their reason, and a room night of difference they cause is not a mismatch (user
-// decision 2026-11-09). The money is the last check (phase 62c, F-06): each ledger is compared with
-// its V5 report after its last posting, or marked not used. Pure: the UI reads the files, the
+// decision 2026-11-09). The money (phase 62c, F-06): each ledger is compared with its V5 report
+// after its last posting, or marked not used. The guests in house are the last check (phase 62g,
+// gate_inhouse.go). Pure: the UI reads the files, the
 // store and the monitors' results.
 
 // Gate check IDs, in the order they are shown.
@@ -26,6 +27,7 @@ const (
 	CheckFresh    = "fresh"
 	CheckOpen     = "open"    // phase 21d
 	CheckLedgers  = "ledgers" // phase 62c
+	CheckInHouse  = "inHouse" // phase 62g
 )
 
 // Left-out kinds.
@@ -64,6 +66,8 @@ type GateInput struct {
 	// store cannot be read, so what was posted is not known: the check then fails.
 	Ledgers      []LedgerState
 	LedgersError string
+	// InHouse are the guests in house (phase 62g).
+	InHouse InHouseState
 }
 
 // GateCheck is one line of Verify.
@@ -90,6 +94,7 @@ const (
 	LinkAvailability = "availability"
 	LinkOpen         = "open"    // the open steps list (phase 21d)
 	LinkLedgers      = "ledgers" // the ledgers' screens (phase 62c)
+	LinkInHouse      = "inhouse" // Reservation tracking, In-house reservations (phase 62g)
 )
 
 // Gate decides whether the migration is complete.
@@ -103,7 +108,7 @@ func Gate(in GateInput) GateResult {
 	}
 	ledgers := decideLedgers(in)
 	r := GateResult{LeftOut: left, Ledgers: ledgers, Checks: []GateCheck{
-		postedCheck(in, byID), explainsCheck(in), matchesCheck(in, byID), freshCheck(in), openCheck(in), ledgersCheck(in, ledgers),
+		postedCheck(in, byID), explainsCheck(in), matchesCheck(in, byID), freshCheck(in), openCheck(in), ledgersCheck(in, ledgers), inHouseCheck(in),
 	}}
 	r.Complete = true
 	for _, c := range r.Checks {

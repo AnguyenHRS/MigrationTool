@@ -74,6 +74,10 @@ export function AIXMLChanges() {
   return window['go']['ui']['App']['AIXMLChanges']();
 }
 
+export function AcceptInHouse(arg1, arg2) {
+  return window['go']['ui']['App']['AcceptInHouse'](arg1, arg2);
+}
+
 export function AcceptLedger(arg1, arg2, arg3) {
   return window['go']['ui']['App']['AcceptLedger'](arg1, arg2, arg3);
 }
@@ -446,6 +450,10 @@ export function SetLedgerNotUsed(arg1, arg2) {
   return window['go']['ui']['App']['SetLedgerNotUsed'](arg1, arg2);
 }
 
+export function SetNoGuestsInHouse(arg1) {
+  return window['go']['ui']['App']['SetNoGuestsInHouse'](arg1);
+}
+
 export function SetPostCardNumbers(arg1, arg2) {
   return window['go']['ui']['App']['SetPostCardNumbers'](arg1, arg2);
 }
@@ -584,6 +592,10 @@ export function Verify() {
 
 export function VerifyRefresh() {
   return window['go']['ui']['App']['VerifyRefresh']();
+}
+
+export function WithdrawInHouse() {
+  return window['go']['ui']['App']['WithdrawInHouse']();
 }
 
 export function WithdrawLedger(arg1) {
