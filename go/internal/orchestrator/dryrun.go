@@ -20,9 +20,10 @@ const RunFolderLayout = "20060102-150405"
 
 // Summary is what `post --dry-run` prints and saves. Fields are in sorted key order.
 type Summary struct {
-	Blocks       *Counts            `json:"blocks,omitempty"`  // only when the run has block files
-	Cancels      int                `json:"cancels,omitempty"` // reservations to cancel (cancellationSync on)
-	Changed      int                `json:"changed,omitempty"` // files set aside into UPDATE (Update changed records = No)
+	Blocks       *Counts            `json:"blocks,omitempty"`       // only when the run has block files
+	BusinessDate string             `json:"businessDate,omitempty"` // the cloud date planned for (phase 62d); absent offline
+	Cancels      int                `json:"cancels,omitempty"`      // reservations to cancel (cancellationSync on)
+	Changed      int                `json:"changed,omitempty"`      // files set aside into UPDATE (Update changed records = No)
 	Mode         string             `json:"mode"`
 	Operations   Operations         `json:"operations"` // what the optional operations would touch, whatever their switches (phase 20x)
 	Out          string             `json:"out"`
@@ -99,7 +100,7 @@ func WriteDryRunSample(p *Plan, runsDir string, now time.Time, sample int) (Summ
 	}
 	s := Summary{
 		Mode: "dry-run", Out: dir, Run: run, Requests: len(p.Requests), Changed: p.Changed, RequestFiles: sampledCount(len(reqs), len(p.Requests)),
-		Profiles: p.Profiles, Reservations: p.Reservations, Waiting: p.Waiting, Blocks: p.Blocks,
+		Profiles: p.Profiles, Reservations: p.Reservations, Waiting: p.Waiting, Blocks: p.Blocks, BusinessDate: p.BusinessDate,
 		Cancels: cancelRequests(p.Requests), Stays: p.Stays, Rates: p.Rates, Restrictions: p.Restrictions, Packages: p.Packages,
 		Operations: p.Operations,
 	}

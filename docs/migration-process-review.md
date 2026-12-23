@@ -14,7 +14,7 @@ first, read back, and never repeat a create blindly. The gaps are at the edges o
 | R-01 | Two V5 guests with the same details could become one permanent cloud profile, depending on timing. **Fixed (phase 61b)** |
 | F-06, R-02 | A migration can be marked complete while deposits, guest or AR balances are missing. **R-02 fixed (phase 62a), F-06 fixed (phases 62b, 62c)** |
 | F-01 to F-05 | In-house guests: check-outs, changes, due-outs and the business date are not enforced |
-| R-13 | The last screen before the post says that no in-house guest will be checked in |
+| R-13 | The last screen before the post says that no in-house guest will be checked in. **Fixed (phase 62d)** |
 | R-20 | Records on a rate that is not on sale on the business date were refused. **Fixed for reservations (phase 61a)**; blocks, stays and closings still are |
 | R-21 | A definite block that gets longer in V5 gets nights without rooms, and later runs cannot repair it. **Fixed (phase 61c)** |
 | R-22, R-24 | A changed commission is refused every time; a wrong AR type is reported as changed |
@@ -181,6 +181,8 @@ person must notice and correct it. **Low** = clarity, upkeep or a rare case.
   turn a due-out into a day use, and does not refuse a past arrival. Its request files differ from what the post sends.
 - **Effect:** the last screen before the live post is wrong for exactly the records that matter most at cutover.
 - **Proposed fix:** read the business date (one GET, as `validate` does) before the dry run plans.
+- **Fix built (2026-12-23, phase 62d):** as proposed. **Checked on HRSSG-UAT, reads only:** three in-house copies arriving 20, 21
+  and 22 Nov on business date 2025-11-21 gave `planned: 2, otherDate: 1` (before: 0 and 3).
 
 ### R-14 Low: a closing on a rate that is new in the same folder is refused, and it holds back every closing
 
@@ -763,7 +765,7 @@ out of order 1–2 Nov 2027 and out of service 5–6 Nov 2027. Room 0109 was set
 3. ~~R-20, the rate list with every rate, also those not on sale.~~ Built for reservations (phase 61a).
 4. ~~F-06, the ledger comparison in the Verify gate.~~ Built and checked in the app on UAT (phases 62b, 62c). ~~R-02~~, an amount
    that changed, is built and proven on UAT (phase 62a).
-5. R-13, the business date in the dry run.
+5. ~~R-13, the business date in the dry run.~~ Built and checked on UAT (phase 62d).
 6. R-22 and R-24, then R-04, R-10 and R-11: say when something removed in V5 stays in OPERA Cloud. ~~R-23~~ is built and proven on
    UAT (phase 61d).
 7. F-01 to F-03: the in-house comparison in the Verify gate.

@@ -84,6 +84,11 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 		fmt.Fprintln(stderr, "post:", err)
 		return exitError
 	}
+	// Before any option is built: every one of them takes the date from in.
+	if in.businessDate, err = dryRunBusinessDate(ctx, g, stderr); err != nil {
+		fmt.Fprintln(stderr, "post:", err)
+		return exitError
+	}
 	ropt, err := reservationOptions(in, g, stderr)
 	if err != nil {
 		fmt.Fprintln(stderr, "post:", err)
@@ -131,6 +136,24 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 		return exitProblems
 	}
 	return exitOK
+}
+
+// dryRunBusinessDate reads the hotel's business date for the dry run (phase 62d): the post
+// moves, turns into day use, leaves out and checks in by it, so a plan without it shows other
+// records than the post sends. One GET through the read-only client. A read that fails stops
+// the dry run. Without a .env file the dry run stays offline, and says so.
+func dryRunBusinessDate(ctx context.Context, g *globals, stderr io.Writer) (string, error) {
+	if _, _, err := config.Load(g.env); errors.Is(err, os.ErrNotExist) {
+		fmt.Fprintf(stderr, "warning: no %s file: no business date read, so the check-in counts and the date rules are not applied\n", g.env)
+		return "", nil
+	}
+	client, err := connectReadOnly(g, stderr) // reports any other .env error
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	return client.GetBusinessDate(ctx)
 }
 
 // settingsWorkers is the settings' workers, read before connecting so the connection pool fits

@@ -134,6 +134,8 @@ type Plan struct {
 	Changed      int     // files set aside into UPDATE (Update changed records = No)
 	// Operations: what the optional operations of the live post would touch (phase 20x).
 	Operations Operations
+	// BusinessDate is the cloud date the plan was made for (phase 62d); "" offline.
+	BusinessDate string
 }
 
 // profileSource is one profile to create: from the profile export, or the full copy
@@ -200,7 +202,7 @@ type result struct {
 func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) {
 	files = append([]string(nil), files...)
 	sort.Strings(files)
-	p := &Plan{}
+	p := &Plan{BusinessDate: opt.Reservation.BusinessDate}
 	opt.resent = &resends{}
 	defer func() {
 		if w := resendWarning(opt.resent.count(), "planned to be sent"); w != "" {
