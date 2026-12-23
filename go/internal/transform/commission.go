@@ -38,32 +38,9 @@ func (b *builder) commissionAccount(in []CommissionInfo, opt ProfileOptions) *Co
 	return &CommissionAccount{Code: code, BankAccount: bank}
 }
 
-// CommissionAccountBody is the setProfileCommissionAccount body in the shape of the user's
-// request and Oracle's sample (docs/ohip-templates/setProfileCommissionAccount.jsonc).
-type CommissionAccountBody struct {
-	Criteria CommissionAccountCriteria `json:"criteria"`
-}
-
-type CommissionAccountCriteria struct {
-	HotelID         string   `json:"hotelId"`
-	ProfileID       IDRef    `json:"profileId"`
-	BankAccountID   IDRef    `json:"bankAccountId"`
-	CommissionCode  CodeOnly `json:"commissionCode"`
-	ValidatePending bool     `json:"validatePending"`
-}
-
-// NewCommissionAccountBody builds the body setting c on cloud profile profileID at hotelID.
-func NewCommissionAccountBody(hotelID, profileID string, c CommissionAccount) CommissionAccountBody {
-	return CommissionAccountBody{Criteria: CommissionAccountCriteria{
-		HotelID:        hotelID,
-		ProfileID:      IDRef{ID: profileID, Type: "Profile"},
-		BankAccountID:  IDRef{ID: c.BankAccount, Type: "BankAccount"},
-		CommissionCode: CodeOnly{Code: c.Code},
-	}}
-}
-
-// AddCommissionAccountBody is the postProfileCommissionAccount body. No working request exists:
-// the PUT's shape got HTTP 500 on the POST twice (UAT 2026-11-04), so this one copies the values
+// AddCommissionAccountBody is the postProfileCommissionAccount body
+// (docs/ohip-templates/postProfileCommissionAccount.jsonc). The shape of the PUT's working request
+// got HTTP 500 on the POST twice (UAT 2026-11-04), so this one copies the values
 // OPERA returns for an account added in the screen (getProfileCommissionAccount, 2026-11-05):
 // profileId with idContext OPERA, bankAccountId type BankAccountId, no validatePending.
 type AddCommissionAccountBody struct {

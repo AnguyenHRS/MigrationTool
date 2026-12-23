@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,6 +33,7 @@ type ARFieldCloud interface {
 	FindARAccounts(ctx context.Context, accountNo string) ([]ohip.ARAccount, error)
 	GetARAccount(ctx context.Context, accountID string) (json.RawMessage, error)
 	UpdateARAccount(ctx context.Context, accountID string, body []byte) error
+	ARAccountTypes(ctx context.Context) ([]string, error)
 	AddARNote(ctx context.Context, accountID string, body []byte) error
 }
 
@@ -114,7 +116,7 @@ var ARType = Field{
 	Entity: store.EntityARAccount, Operation: "putAccount",
 	Columns: []Column{
 		arNumberCol,
-		{Name: "AR_TYPE", Required: true, Aliases: []string{"ACCOUNT_TYPE"}, Example: "CITY",
+		{Name: "AR_TYPE", Required: true, Aliases: []string{"ACCOUNT_TYPE"}, Example: "COM",
 			Help: "the OPERA Cloud AR account type code (at most 20 characters)"},
 		{Name: "CREDIT_LIMIT", Example: "1500",
 			Help: "the credit limit, a number; empty = the account's own"},
@@ -160,6 +162,9 @@ func resolveARType(ctx context.Context, env Env, id string, it Item) (Item, stri
 	if !ok {
 		return it, "", errors.New("ar-type: no type on this line")
 	}
+	if code, err := checkARType(ctx, env.Cloud, d.Type); err != nil {
+		return it, code, err
+	}
 	a, err := readARAccount(ctx, env.Cloud, id)
 	if err != nil {
 		return it, "", fmt.Errorf("read AR account %s: %v", id, err)
@@ -170,6 +175,23 @@ func resolveARType(ctx context.Context, env Env, id string, it Item) (Item, stri
 	d.Account = a
 	it.Data = d
 	return it, "", nil
+}
+
+// checkARType refuses a type the hotel does not have (phase 62e, R-24): OPERA Cloud accepts the
+// PUT and keeps the old type, so nothing else would say so.
+func checkARType(ctx context.Context, cloud any, t string) (string, error) {
+	c, err := arFieldClient(cloud)
+	if err != nil {
+		return "", err
+	}
+	types, err := c.ARAccountTypes(ctx)
+	if err != nil {
+		return "", fmt.Errorf("read the hotel's AR account types: %v; nothing sent", err)
+	}
+	if !slices.ContainsFunc(types, func(k string) bool { return strings.EqualFold(k, t) }) {
+		return t, fmt.Errorf("AR_TYPE %s is not one of the hotel's AR account types (%s)", t, strings.Join(types, ", "))
+	}
+	return "", nil
 }
 
 // keepID names a kept value by its field and a short hash (never its content).

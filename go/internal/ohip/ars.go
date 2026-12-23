@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 
 	"oxi2ohip/internal/ohip/gen/ars"
+	"oxi2ohip/internal/ohip/gen/lov"
 )
 
 // ARAccount is what the AR step needs from an existing account.
@@ -137,4 +139,31 @@ func (c *Client) UpdateARAccount(ctx context.Context, accountID string, body []b
 func (c *Client) AddARNote(ctx context.Context, accountID string, body []byte) error {
 	ctx = tagged(NoRepeat(ctx), "postAccountComment", body, accountID)
 	return noContent("postAccountComment")(c.ars.PostAccountCommentWithBody(ctx, c.cfg.HotelID, accountID, "application/json", bytes.NewReader(body)))
+}
+
+// ARAccountTypes reads the hotel's active AR account type codes (getARAccountTypesLOV, phase
+// 62e): putAccount answers 200 for a type the hotel does not have and keeps the old one (UAT
+// HRSSG 2026-12-22), so the type is checked before it is sent. A list is read once per client,
+// which is once per command; a failed read is not kept.
+func (c *Client) ARAccountTypes(ctx context.Context) ([]string, error) {
+	cache := &c.arTypes
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if cache.codes != nil {
+		return cache.codes, nil
+	}
+	const op = "getARAccountTypesLOV"
+	var body lov.ListOfValues
+	if err := decode(op, &body)(c.lov.GetARAccountTypesLOV(ctx, c.cfg.HotelID, nil)); err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, it := range lovItems(body) {
+		out = append(out, it.Code)
+	}
+	if len(out) == 0 {
+		return nil, errors.New(op + ": OPERA Cloud returned no AR account types")
+	}
+	cache.codes = out
+	return out, nil
 }

@@ -75,11 +75,10 @@ type fakeCloud struct {
 
 	negotiated  map[string][]ohip.NegotiatedKey        // cloud profile ID -> its negotiated rates
 	commissions map[string][]ohip.CommissionAccountKey // cloud profile ID -> its commission accounts
-	commPuts    int                                    // commission account POSTs and PUTs
-	commSet     []bool                                 // per call: true = the PUT
+	commPuts    int                                    // commission account POSTs
 	commDels    []ohip.CommissionAccountKey            // deleteProfileCommissionAccount calls
-	commErr     func(n int) (error, bool)              // error for the nth setProfileCommissionAccount; true: applied anyway
-	commDrop    bool                                   // accept setProfileCommissionAccount but store nothing
+	commErr     func(n int) (error, bool)              // error for the nth postProfileCommissionAccount; true: applied anyway
+	commDrop    bool                                   // accept postProfileCommissionAccount but store nothing
 	// Phase 59d deletes: what each delete call removed, and the refusal of deleteAccount.
 	kwDels    []string                          // "type=value" per keyword-removal putProfile
 	prefDels  []string                          // "type/value global|hotel" per deletePreference / deleteGlobalPreference
@@ -917,27 +916,18 @@ func (f *fakeCloud) ProfileCommissionAccounts(_ context.Context, id string) ([]o
 	return append([]ohip.CommissionAccountKey(nil), f.commissions[id]...), nil
 }
 
-// AddProfileCommissionAccount and SetProfileCommissionAccount keep one account per hotel, as
-// OPERA: the POST adds it, the PUT changes an existing one and is refused without one.
+// AddProfileCommissionAccount keeps one account per hotel, as OPERA: a second is refused.
 func (f *fakeCloud) AddProfileCommissionAccount(ctx context.Context, id string, body []byte) error {
-	return f.commissionAccount(id, body, false)
+	return f.commissionAccount(id, body)
 }
 
-func (f *fakeCloud) SetProfileCommissionAccount(ctx context.Context, id string, body []byte) error {
-	return f.commissionAccount(id, body, true)
-}
-
-func (f *fakeCloud) commissionAccount(id string, body []byte, set bool) error {
+func (f *fakeCloud) commissionAccount(id string, body []byte) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.commPuts++
-	if set && len(f.commissions[id]) == 0 {
-		return &ohip.HTTPError{Op: "setProfileCommissionAccount", Status: 400, Detail: "Profile commission account not found."}
-	}
-	if !set && len(f.commissions[id]) > 0 {
+	if len(f.commissions[id]) > 0 {
 		return &ohip.HTTPError{Op: "postProfileCommissionAccount", Status: 400, Detail: "commission account exists"}
 	}
-	f.commSet = append(f.commSet, set)
 	var err error
 	lost := false
 	if f.commErr != nil {
@@ -946,7 +936,7 @@ func (f *fakeCloud) commissionAccount(id string, body []byte, set bool) error {
 	if err != nil && !lost {
 		return err
 	}
-	var b transform.CommissionAccountBody
+	var b transform.AddCommissionAccountBody
 	if e := json.Unmarshal(body, &b); e != nil {
 		return e
 	}
@@ -957,11 +947,6 @@ func (f *fakeCloud) commissionAccount(id string, body []byte, set bool) error {
 		f.commissions = map[string][]ohip.CommissionAccountKey{}
 	}
 	c := b.Criteria
-	if set {
-		// As on UAT: the PUT changes the code and keeps the bank account.
-		f.commissions[id][0].Code = c.CommissionCode.Code
-		return err
-	}
 	f.commissions[id] = []ohip.CommissionAccountKey{{HotelID: c.HotelID, BankAccount: c.BankAccountID.ID, Code: c.CommissionCode.Code}}
 	return err
 }

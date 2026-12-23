@@ -6,6 +6,7 @@ generate:
 output: lov/lov.gen.go
 output-options:
   include-operation-ids:
+    - getARAccountTypesLOV
     - getBankAccountsLOV
     - getCommissionCodeLOV
     - getInvItemsClassesLOV

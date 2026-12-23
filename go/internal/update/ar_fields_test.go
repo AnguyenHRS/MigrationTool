@@ -3,6 +3,7 @@ package update
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -23,6 +24,11 @@ type arFieldCloud struct {
 	writes   []string
 	nextID   int
 	ignore   bool
+	typesErr error // the AR account type list cannot be read
+}
+
+func (c *arFieldCloud) ARAccountTypes(context.Context) ([]string, error) {
+	return []string{"COM", "DFT", "CITY"}, c.typesErr
 }
 
 type arAcc struct {
@@ -251,5 +257,42 @@ func TestARNotePlan(t *testing.T) {
 	}
 	if len(cloud.writes) != 0 {
 		t.Errorf("plan wrote: %v", cloud.writes)
+	}
+}
+
+// TestARTypeUnknown (phase 62e, R-24): a type the hotel does not have is an error naming the
+// hotel's types, in the check and the post, and nothing is planned or sent. A line an earlier run
+// reported as sent is an error too.
+func TestARTypeUnknown(t *testing.T) {
+	env, cloud := arFieldFixture(t, arTypeAction, "AR_NUMBER,AR_TYPE\nCO001,NOPE\nCO002,com\n")
+	ctx := context.Background()
+	rows, err := arTypeAction.Check(ctx, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := lineStatuses(rows); got != "2:Error 3:Ready" {
+		t.Fatalf("statuses = %s", got)
+	}
+	if want := "AR_TYPE NOPE is not one of the hotel's AR account types (COM, DFT, CITY)"; rows[0].Problem != want || rows[0].Code != "NOPE" {
+		t.Errorf("row = %+v", rows[0])
+	}
+	if reqs, err := arTypeAction.Plan(env, rows); err != nil || len(reqs) != 1 {
+		t.Errorf("plan: %v %v", err, reqs)
+	}
+	if _, err := arTypeAction.Post(ctx, env, rows); err != nil || len(cloud.writes) != 1 || !strings.HasPrefix(cloud.writes[0], "PUT 4022 ") {
+		t.Errorf("post: %v %v", err, cloud.writes)
+	}
+}
+
+// TestARTypeListReadFails: without the list nothing is sent.
+func TestARTypeListReadFails(t *testing.T) {
+	env, cloud := arFieldFixture(t, arTypeAction, "AR_NUMBER,AR_TYPE\nCO001,CITY\n")
+	cloud.typesErr = errors.New("HTTP 503")
+	rows, err := arTypeAction.Check(context.Background(), env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows[0].Status != utility.Error || !strings.Contains(rows[0].Problem, "read the hotel's AR account types: HTTP 503") || len(cloud.writes) != 0 {
+		t.Errorf("row = %+v", rows[0])
 	}
 }

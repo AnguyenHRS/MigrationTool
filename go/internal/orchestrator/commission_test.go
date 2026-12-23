@@ -107,7 +107,7 @@ func TestPostCommissionAccount(t *testing.T) {
 	}
 }
 
-// TestPostCommissionAccountAnswers: a lost answer is unfinished and found on the next run; a PUT
+// TestPostCommissionAccountAnswers: a lost answer is unfinished and found on the next run; an add
 // OHIP accepts without storing it fails on the read-back.
 func TestPostCommissionAccountAnswers(t *testing.T) {
 	ctx := context.Background()
@@ -155,9 +155,10 @@ func TestDryRunCommissionAccount(t *testing.T) {
 	}
 }
 
-// TestPostCommissionAccountAddOrSet: no account at the hotel → the POST (the PUT is refused with
-// "Profile commission account not found." on UAT); another code already there → the PUT.
-func TestPostCommissionAccountAddOrSet(t *testing.T) {
+// TestPostCommissionAccountNewCode (phase 62e, R-22): no account at the hotel = one add. Another
+// code already there is deleted, then added: the fake, as OPERA, refuses a second account, and the
+// PUT that UAT refused is gone from the interface.
+func TestPostCommissionAccountNewCode(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 	files := []string{agentFile(t, dir)}
@@ -165,22 +166,50 @@ func TestPostCommissionAccountAddOrSet(t *testing.T) {
 	cloud := newFakeCloud()
 	st := openStore(t, filepath.Join(dir, "add.db"))
 	Post(ctx, files, commissionOptions(t, st, cloud))
-	if len(cloud.commSet) != 1 || cloud.commSet[0] {
-		t.Errorf("new account: calls %v, want one POST", cloud.commSet)
+	if cloud.commPuts != 1 || len(cloud.commDels) != 0 {
+		t.Errorf("new account: %d adds, deletes %v", cloud.commPuts, cloud.commDels)
 	}
 
-	// The agent is in the cloud with another code: a fresh store finds the profile, then the PUT.
+	// The agent is in the cloud with another code: a fresh store finds the profile.
+	id, _, _ := st.DstID(ctx, store.EntityProfile, "55501")
+	old := ohip.CommissionAccountKey{HotelID: "AJM", BankAccount: "44331", Code: "10P"}
+	cloud.commissions[id] = []ohip.CommissionAccountKey{old}
+	res, _ := Post(ctx, files, commissionOptions(t, openStore(t, filepath.Join(dir, "set.db")), cloud))
+	if len(cloud.commDels) != 1 || cloud.commDels[0] != old || cloud.commPuts != 2 || *res.Commissions != (ARCounts{Created: 1}) ||
+		len(cloud.commissions[id]) != 1 || cloud.commissions[id][0].Code != "NON" {
+		t.Errorf("changed code: deletes %v, %d adds, %+v, accounts %v; %v", cloud.commDels, cloud.commPuts, res.Commissions, cloud.commissions[id], errorsOf(res.Problems))
+	}
+}
+
+// TestPostCommissionAccountAddFailsAfterDelete (phase 62e): the error says the old account is
+// gone, and the next run of the same file adds the new one.
+func TestPostCommissionAccountAddFailsAfterDelete(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	files := []string{agentFile(t, dir)}
+	cloud := newFakeCloud()
+	st := openStore(t, filepath.Join(dir, "a.db"))
+	Post(ctx, files, commissionOptions(t, st, cloud))
 	id, _, _ := st.DstID(ctx, store.EntityProfile, "55501")
 	cloud.commissions[id] = []ohip.CommissionAccountKey{{HotelID: "AJM", BankAccount: "44331", Code: "10P"}}
-	cloud.commSet = nil
-	res, _ := Post(ctx, files, commissionOptions(t, openStore(t, filepath.Join(dir, "set.db")), cloud))
-	if len(cloud.commSet) != 1 || !cloud.commSet[0] || *res.Commissions != (ARCounts{Created: 1}) || cloud.commissions[id][0].Code != "NON" {
-		t.Errorf("changed account: calls %v, %+v, accounts %v; %v", cloud.commSet, res.Commissions, cloud.commissions[id], errorsOf(res.Problems))
+
+	cloud.commErr = func(int) (error, bool) {
+		return &ohip.HTTPError{Op: "postProfileCommissionAccount", Status: 400, Detail: "refused"}, false
+	}
+	other := openStore(t, filepath.Join(dir, "b.db"))
+	res, _ := Post(ctx, files, commissionOptions(t, other, cloud))
+	if *res.Commissions != (ARCounts{Failed: 1}) || !hasProblem(res.Problems, "was deleted, the new one is not there yet") || len(cloud.commissions[id]) != 0 {
+		t.Fatalf("failed add: %+v, accounts %v; %v", res.Commissions, cloud.commissions[id], errorsOf(res.Problems))
+	}
+	cloud.commErr = nil
+	res, _ = Post(ctx, files, commissionOptions(t, other, cloud))
+	if *res.Commissions != (ARCounts{Created: 1}) || len(cloud.commissions[id]) != 1 || cloud.commissions[id][0].Code != "NON" {
+		t.Errorf("next run: %+v, accounts %v; %v", res.Commissions, cloud.commissions[id], errorsOf(res.Problems))
 	}
 }
 
 // TestPostCommissionAccountNewBank: an account with another bank account is deleted, then the new
-// one is posted (the PUT does not change the bank account, UAT 2026-11-05).
+// one is posted (UAT 2026-11-05).
 func TestPostCommissionAccountNewBank(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -191,11 +220,10 @@ func TestPostCommissionAccountNewBank(t *testing.T) {
 	id, _, _ := st.DstID(ctx, store.EntityProfile, "55501")
 	old := ohip.CommissionAccountKey{HotelID: "AJM", BankAccount: "44332", Code: "10P"}
 	cloud.commissions[id] = []ohip.CommissionAccountKey{old}
-	cloud.commSet = nil
 	res, _ := Post(ctx, files, commissionOptions(t, openStore(t, filepath.Join(dir, "b.db")), cloud))
 	want := ohip.CommissionAccountKey{HotelID: "AJM", BankAccount: "44331", Code: "NON"}
-	if len(cloud.commDels) != 1 || cloud.commDels[0] != old || len(cloud.commSet) != 1 || cloud.commSet[0] ||
+	if len(cloud.commDels) != 1 || cloud.commDels[0] != old || cloud.commPuts != 2 ||
 		*res.Commissions != (ARCounts{Created: 1}) || len(cloud.commissions[id]) != 1 || cloud.commissions[id][0] != want {
-		t.Errorf("deletes %v, calls %v, %+v, accounts %v; %v", cloud.commDels, cloud.commSet, res.Commissions, cloud.commissions[id], errorsOf(res.Problems))
+		t.Errorf("deletes %v, %d adds, %+v, accounts %v; %v", cloud.commDels, cloud.commPuts, res.Commissions, cloud.commissions[id], errorsOf(res.Problems))
 	}
 }

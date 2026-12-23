@@ -19,7 +19,7 @@ type CommissionAccountKey struct {
 }
 
 // ProfileCommissionAccounts reads a cloud profile's commission accounts at this hotel
-// (getProfileCommissionAccount, hotelIds), for the check before setProfileCommissionAccount and
+// (getProfileCommissionAccount, hotelIds), for the check before postProfileCommissionAccount and
 // the read-back after it. HTTP 204 is taken as none. UAT 2026-11-04: an agent without one
 // answers 200 with an empty profileCommissionAccountInfoList.
 func (c *Client) ProfileCommissionAccounts(ctx context.Context, profileID string) ([]CommissionAccountKey, error) {
@@ -49,8 +49,7 @@ func (c *Client) ProfileCommissionAccounts(ctx context.Context, profileID string
 }
 
 // AddProfileCommissionAccount sends one postProfileCommissionAccount body
-// (transform.CommissionAccountBody): a profile without a commission account at the hotel. UAT
-// 2026-11-04: the PUT answers HTTP 400 "Profile commission account not found." for such a profile.
+// (transform.AddCommissionAccountBody): a profile without a commission account at the hotel.
 func (c *Client) AddProfileCommissionAccount(ctx context.Context, profileID string, body []byte) error {
 	ctx = tagged(ctx, "postProfileCommissionAccount", body, profileID)
 	const op = "postProfileCommissionAccount"
@@ -58,17 +57,8 @@ func (c *Client) AddProfileCommissionAccount(ctx context.Context, profileID stri
 	return commissionAnswer(op, resp, err)
 }
 
-// SetProfileCommissionAccount sends one setProfileCommissionAccount body: it changes the
-// profile's existing commission account at the hotel.
-func (c *Client) SetProfileCommissionAccount(ctx context.Context, profileID string, body []byte) error {
-	ctx = tagged(ctx, "setProfileCommissionAccount", body, profileID)
-	const op = "setProfileCommissionAccount"
-	resp, err := c.crm.SetProfileCommissionAccountWithBody(ctx, profileID, "application/json", bytes.NewReader(body))
-	return commissionAnswer(op, resp, err)
-}
-
 // DeleteProfileCommissionAccount removes the profile's commission account k (the user's request
-// 2026-11-05): the PUT does not change the bank account, so a new one is deleted, then posted.
+// 2026-11-05): a changed code or bank account is a delete, then an add (phase 62e).
 // The query uses the values getProfileCommissionAccount returns (the user's decision), with
 // profileType and profileContext from its profileId. UAT 2026-11-05 without those two: HTTP 400
 // "Profile commission account not found." (with or without bankAccountIdType and validatePending);

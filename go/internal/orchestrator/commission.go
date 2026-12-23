@@ -13,13 +13,13 @@ import (
 // commissionAccount makes sure the travel agent has its commission account at the hotel (phase
 // 17m). OPERA Cloud drops commissionInfoList in the create body, so it is sent after the create.
 // The account is read first: the same code and bank account at this hotel is matched and not sent
-// again. Without an account at the hotel it is added (postProfileCommissionAccount: the PUT
-// answers "Profile commission account not found." on UAT); one with the same bank account gets
-// its code changed (setProfileCommissionAccount); one with another bank account is deleted
-// (deleteProfileCommissionAccount), then the new one is added. Read back after (a 2xx alone is
-// not proof on UAT). Phase 59d: wantPtr nil = the export has no commission account any more (its
-// job was opened by a changed export): on a profile it may prune, the account at this hotel is
-// deleted; otherwise nothing is sent.
+// again. Another account at the hotel (another code or bank account) is deleted
+// (deleteProfileCommissionAccount), then the new one is added (postProfileCommissionAccount).
+// setProfileCommissionAccount is not called: UAT refused a changed code on an account the tool had
+// added ("Profile commission account not found.", phase 62e), and it never changed a bank account.
+// Read back after (a 2xx alone is not proof on UAT). Phase 59d: wantPtr nil = the export has no
+// commission account any more (its job was opened by a changed export): on a profile it may prune,
+// the account at this hotel is deleted; otherwise nothing is sent.
 func (p *poster) commissionAccount(ctx context.Context, profileID string, wantPtr *transform.CommissionAccount, hash string) outcome {
 	ctx = store.WithJob(ctx, store.EntityProfile, p.src.v5, store.StepCommissionAccount)
 	st := p.opt.Store
@@ -86,18 +86,9 @@ func (p *poster) commissionAccount(ctx context.Context, profileID string, wantPt
 	if there(have) {
 		return done(outMatched)
 	}
-	// The POST and the PUT have their own body (transform.NewAddCommissionAccountBody). The PUT
-	// changes the code only (UAT 2026-11-05: another bank account is answered 2xx and not applied),
-	// so an account with another bank account is deleted first, then the new one is posted.
-	send := p.opt.Cloud.AddProfileCommissionAccount
-	var body any = transform.NewAddCommissionAccountBody(hotel, profileID, want)
+	removed := "" // the accounts deleted before the add, named if the add does not succeed
 	for _, k := range have {
 		if k.HotelID != "" && k.HotelID != hotel {
-			continue
-		}
-		if k.BankAccount == want.BankAccount {
-			send = p.opt.Cloud.SetProfileCommissionAccount
-			body = transform.NewCommissionAccountBody(hotel, profileID, want)
 			continue
 		}
 		if k.HotelID == "" {
@@ -105,22 +96,24 @@ func (p *poster) commissionAccount(ctx context.Context, profileID string, wantPt
 		}
 		switch err := p.opt.Cloud.DeleteProfileCommissionAccount(ctx, profileID, k); {
 		case err == nil:
+			removed += "commission account " + k.Code + " (bank account " + k.BankAccount + ") was deleted, the new one is not there yet: "
 		case ohip.Definite(err) && !isLocked(err):
-			return fail("commission account " + k.Code + " (bank account " + k.BankAccount + "): delete before the new bank account: " + store.Scrub(err.Error()))
+			return fail(removed + "commission account " + k.Code + " (bank account " + k.BankAccount + "): delete before the new one: " + store.Scrub(err.Error()))
 		default:
-			return unknown("commission account " + k.Code + " (bank account " + k.BankAccount + "): delete: " + err.Error())
+			return unknown(removed + "commission account " + k.Code + " (bank account " + k.BankAccount + "): delete: " + err.Error())
 		}
 	}
+	body := transform.NewAddCommissionAccountBody(hotel, profileID, want)
 	raw, err := json.Marshal(body)
 	if err != nil {
 		return fail(err.Error())
 	}
-	switch err := send(ctx, profileID, raw); {
+	switch err := p.opt.Cloud.AddProfileCommissionAccount(ctx, profileID, raw); {
 	case err == nil:
 	case ohip.Definite(err) && !isLocked(err):
-		return fail(store.Scrub(err.Error()))
+		return fail(removed + store.Scrub(err.Error()))
 	default:
-		return unknown(err.Error())
+		return unknown(removed + err.Error())
 	}
 	if have, err = read(); err != nil {
 		return unknown("commission account: read profile " + profileID + ": " + err.Error())

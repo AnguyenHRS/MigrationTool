@@ -90,18 +90,6 @@ func TestCommissionAccount(t *testing.T) {
 	}
 }
 
-// TestCommissionAccountBody: the shape of the user's request and Oracle's sample.
-func TestCommissionAccountBody(t *testing.T) {
-	got, err := json.Marshal(NewCommissionAccountBody("HRSSG", "7834471", CommissionAccount{Code: "NON", BankAccount: "44331"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `{"criteria":{"hotelId":"HRSSG","profileId":{"id":"7834471","type":"Profile"},"bankAccountId":{"id":"44331","type":"BankAccount"},"commissionCode":{"code":"NON"},"validatePending":false}}`
-	if string(got) != want {
-		t.Errorf("body\n%s\nwant\n%s", got, want)
-	}
-}
-
 // TestAddCommissionAccountBody: the POST copies the values getProfileCommissionAccount returns.
 func TestAddCommissionAccountBody(t *testing.T) {
 	got, err := json.Marshal(NewAddCommissionAccountBody("HRSSG", "7832585", CommissionAccount{Code: "10P", BankAccount: "44331"}))

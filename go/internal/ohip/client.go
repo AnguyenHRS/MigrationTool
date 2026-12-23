@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/ohip/gen/ars"
@@ -64,6 +65,14 @@ type Client struct {
 	rsv    *rsv.Client
 	csh    *csh.Client
 	hsk    *hsk.Client
+
+	arTypes codeCache // ARAccountTypes
+}
+
+// codeCache keeps one code list for the life of a client.
+type codeCache struct {
+	mu    sync.Mutex
+	codes []string
 }
 
 // New returns a Client. hc should be the run's shared http.Client.

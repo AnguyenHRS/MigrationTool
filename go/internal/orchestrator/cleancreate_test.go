@@ -83,11 +83,6 @@ func (c *countingCloud) AddProfileCommissionAccount(ctx context.Context, id stri
 	return c.Cloud.AddProfileCommissionAccount(ctx, id, body)
 }
 
-func (c *countingCloud) SetProfileCommissionAccount(ctx context.Context, id string, body []byte) error {
-	c.write("commission", id)
-	return c.Cloud.SetProfileCommissionAccount(ctx, id, body)
-}
-
 func (c *countingCloud) ProfileCashiering(ctx context.Context, id string) ([]ohip.CashieringDetail, error) {
 	c.read("profile routing", id)
 	return c.Cloud.ProfileCashiering(ctx, id)

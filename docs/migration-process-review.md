@@ -17,7 +17,7 @@ first, read back, and never repeat a create blindly. The gaps are at the edges o
 | R-13 | The last screen before the post says that no in-house guest will be checked in. **Fixed (phase 62d)** |
 | R-20 | Records on a rate that is not on sale on the business date were refused. **Fixed for reservations (phase 61a)**; blocks, stays and closings still are |
 | R-21 | A definite block that gets longer in V5 gets nights without rooms, and later runs cannot repair it. **Fixed (phase 61c)** |
-| R-22, R-24 | A changed commission is refused every time; a wrong AR type is reported as changed |
+| R-22, R-24 | A changed commission is refused every time; a wrong AR type is reported as changed. **Fixed (phase 62e)** |
 | R-23 | Definite blocks with pickups got a false warning that told the user to change the block. **Fixed (phase 61d)** |
 | R-04, R-10, R-11 | Something removed in V5 (a fixed charge, a room type, a closing) stays in OPERA Cloud, and the tool does not say so |
 
@@ -306,6 +306,9 @@ person must notice and correct it. **Low** = clarity, upkeep or a rare case.
 - **Proposed fix:** delete the account and add it with the new code. Both requests have worked live (2026-12-07, and the
   delete again in run `20261222-112819`), and the tool already does this when the bank account changes.
 
+- **Fix built (2026-12-23, phase 62e):** delete, then add. Proven on HRSSG-UAT (runs `20261223-105416` and `-105445`): 10P added, then
+  changed to 15P and read back.
+
 ### R-23 Medium: false warning "room grid changed in V5" on every block with picked-up reservations
 
 - **Evidence:** the grid check compares the V5 rooms with `getBlockAvailability` (`preflight.go:278`), which returns the
@@ -335,6 +338,8 @@ person must notice and correct it. **Low** = clarity, upkeep or a rare case.
   list. CITY is also the example in the tool's own CSV template.
 - **Proposed fix:** check the type against `lov/v1/listOfValues/hotels/{hotelId}/arAccountTypes` (read by this review,
   HTTP 200) and change the example in the template.
+- **Fix built (2026-12-23, phase 62e):** `ar-type` refuses a type that is not in the hotel's list, and the template example is COM.
+  Proven on HRSSG-UAT (run `20261223-105508`): CITY refused without a request, COM changed and read back.
 
 ## 3. Operation matrix
 
@@ -363,7 +368,7 @@ One row per operation of `docs/ohip-operations.md`: **130 operations, 50 of them
 | crm | changeProfileCashieringDetails | PUT | yes | 2026-12-07, 20261207-123634, HTTP 200 | 5 / 0 |  | **proven**, run 20261222-104822, HTTP 200 (2 calls) |
 | crm | getCashieringDetails | GET | yes | 2026-12-07, 20261207-123634, HTTP 200 | 8 / 0 |  | **proven**, run 20261222-104822, HTTP 200 (4 calls) |
 | crm | postProfileCommissionAccount | POST | yes | 2026-12-07, 20261207-125620, HTTP 201 | 3 / 2 |  | **proven**, run 20261222-104822, HTTP 201 |
-| crm | setProfileCommissionAccount | PUT | yes | 2026-11-05, 20261105-150159, HTTP 200 | 2 / 2 | 2026-11-23 | refused twice, runs 20261222-111117 and -111431, HTTP 400: account not found (R-22) |
+| crm | setProfileCommissionAccount | PUT | yes | 2026-11-05, 20261105-150159, HTTP 200 | 2 / 2 | 2026-11-23 | refused twice, runs 20261222-111117 and -111431, HTTP 400: account not found (R-22); no longer called (phase 62e) |
 | crm | deleteProfileCommissionAccount | DELETE | yes | 2026-12-07, 20261207-135550, HTTP 200 | 2 / 4 |  | **proven**, run 20261222-112819, HTTP 200 |
 | crm | getProfileCommissionAccount | GET | yes | 2026-12-07, 20261207-135550, HTTP 200 | 23 / 0 |  | **proven**, run 20261222-104822, HTTP 200 (5 calls) |
 | crm | getProfileRelationships | GET | yes | 2026-11-14, 20261114-220104, HTTP 200 | 8 / 0 |  | **proven**, run 20261222-104822, HTTP 204 (3 calls) |
@@ -766,7 +771,7 @@ out of order 1–2 Nov 2027 and out of service 5–6 Nov 2027. Room 0109 was set
 4. ~~F-06, the ledger comparison in the Verify gate.~~ Built and checked in the app on UAT (phases 62b, 62c). ~~R-02~~, an amount
    that changed, is built and proven on UAT (phase 62a).
 5. ~~R-13, the business date in the dry run.~~ Built and checked on UAT (phase 62d).
-6. R-22 and R-24, then R-04, R-10 and R-11: say when something removed in V5 stays in OPERA Cloud. ~~R-23~~ is built and proven on
+6. ~~R-22 and R-24~~ (built and proven on UAT, phase 62e), then R-04, R-10 and R-11: say when something removed in V5 stays in OPERA Cloud. ~~R-23~~ is built and proven on
    UAT (phase 61d).
 7. F-01 to F-03: the in-house comparison in the Verify gate.
 
@@ -785,7 +790,7 @@ out of order 1–2 Nov 2027 and out of service 5–6 Nov 2027. Room 0109 was set
 - **Q10 (R-21)** Answered and built (phase 61c): `ACTUAL` alone where OPERA Cloud refuses `INITIAL`.
 - **Q11** Answered by the live test: HRSSG accepts a check-in only in an Inspected room, not in a Clean one. Should Validate warn
   before the post when the room of an in-house guest is not ready? *Suggestion:* yes.
-- **Q12 (R-24)** Which AR types does the hotel use for migrated accounts? CITY does not exist at HRSSG.
+- **Q12 (R-24)** Answered and built (phase 62e): the tool checks the type against the hotel's list; CITY does not exist at HRSSG.
 
 ## 9. What was read, and what was not
 

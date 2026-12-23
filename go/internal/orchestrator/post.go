@@ -48,7 +48,6 @@ type Cloud interface {
 	AddProfileRelationship(ctx context.Context, sourceID, targetID string, body []byte) error
 	ProfileCommissionAccounts(ctx context.Context, profileID string) ([]ohip.CommissionAccountKey, error)
 	AddProfileCommissionAccount(ctx context.Context, profileID string, body []byte) error
-	SetProfileCommissionAccount(ctx context.Context, profileID string, body []byte) error
 	DeleteProfileCommissionAccount(ctx context.Context, profileID string, k ohip.CommissionAccountKey) error
 	// Phase 59d: the deletes of a profile's own steps re-synced on a changed export.
 	RemoveProfileKeywords(ctx context.Context, profileID string, body []byte) error
