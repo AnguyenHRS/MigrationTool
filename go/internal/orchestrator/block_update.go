@@ -161,6 +161,9 @@ func (p *blockPoster) blockUpdater() updateFunc {
 		if err != nil {
 			return err
 		}
+		if err := p.warnRemovedRooms(ctx, blockID, body); err != nil {
+			return err
+		}
 		if plan.Status != nil {
 			from := plan.Status.From
 			for _, h := range plan.Status.Hops() { // the status path of phase 28a, one call per hop
@@ -472,6 +475,45 @@ func (p *blockPoster) updateGrid(ctx context.Context, blockID string, body *tran
 			nightList(plan.Empty)+"): these nights are opened with the V5 rooms and rates")
 	}
 	return grid, nil
+}
+
+// warnRemovedRooms lists the room type nights of the block, within the V5 dates, that hold rooms
+// the export does not have (phase 62f, R-10): the grid compare looks only at the nights V5 sends,
+// so a room type or night removed in V5 would stay blocked without a word. Nothing is released:
+// the hotel may have added the rooms itself. A night sent with 0 rooms is the grid step's.
+func (p *blockPoster) warnRemovedRooms(ctx context.Context, blockID string, body *transform.BlockBody) error {
+	span := body.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan
+	from, err := time.Parse(time.DateOnly, span.StartDate)
+	if err != nil {
+		return err
+	}
+	to, err := time.Parse(time.DateOnly, span.EndDate) // the departure date: not a night
+	if err != nil {
+		return err
+	}
+	nights := int(to.Sub(from).Hours() / 24)
+	if nights <= 0 {
+		return nil
+	}
+	g, err := p.opt.Cloud.BlockGrid(ctx, blockID, from, nights, "Actual")
+	if err != nil {
+		return err
+	}
+	want, more := body.GridRooms(), map[string]map[string]int{}
+	for rt, held := range g["Actual"] {
+		for n, rooms := range held {
+			if _, sent := want[rt][n]; !sent {
+				if more[rt] == nil {
+					more[rt] = map[string]int{}
+				}
+				more[rt][n] = rooms
+			}
+		}
+	}
+	if list := roomNights(more); len(list) > 0 {
+		p.issue(transform.SeverityWarning, "InventoryBlocks", "", "block "+p.src.code+" ("+blockID+"): OPERA Cloud holds rooms that are not in the V5 export; left as they are (release them in OPERA Cloud): "+strings.Join(list, "; "))
+	}
+	return nil
 }
 
 // The two grid calls as errors name them: past the start status a message must tell them apart.

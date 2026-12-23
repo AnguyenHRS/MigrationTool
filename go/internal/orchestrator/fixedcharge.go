@@ -33,8 +33,11 @@ func (p *resPoster) fixedCharges(ctx context.Context, hash string) outcome {
 	ropt.ProfileID, ropt.BlockID = profileID(st), blockID(st)
 	ropt.Package = packageLookup(st)
 	body, ps := transform.Reservation(p.src.res, ropt) // its problems are reported by the create
-	if body == nil || transform.HasErrors(ps) || len(body.FixedCharges) == 0 {
+	if body == nil || transform.HasErrors(ps) {
 		return outNone
+	}
+	if len(body.FixedCharges) == 0 {
+		return p.removedFixedCharges(ctx)
 	}
 	reqs := body.FixedCharges
 	j, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepFixedCharges, p.src.file, hash)
@@ -80,7 +83,7 @@ func (p *resPoster) fixedCharges(ctx context.Context, hash string) outcome {
 	byCode := func(k ohip.FixedChargeKey) string { return k.Code }
 	exact, changed, extra := resyncKeys(keys, have, byCode)
 	for _, k := range extra {
-		p.issue(transform.SeverityWarning, field, k.Code, fmt.Sprintf("fixed charge %s in OPERA Cloud is not in the V5 export; left as it is", fixedChargeText(k)))
+		p.issue(transform.SeverityWarning, field, k.Code, fixedChargeLeft(k))
 	}
 	posted := 0
 	for i, rq := range reqs {
@@ -133,6 +136,47 @@ func (p *resPoster) fixedCharges(ctx context.Context, hash string) outcome {
 		return outMatched
 	}
 	return outCreated
+}
+
+// removedFixedCharges: the export has no fixed charge any more, but the tool posted some before
+// and the step was made to run again (phase 62f, R-04). The charges OPERA Cloud still holds are
+// named; none is removed. No step, or a done one: nothing to read.
+func (p *resPoster) removedFixedCharges(ctx context.Context) outcome {
+	const field = "RoomStay/ReservationFixedCharges"
+	st := p.opt.Store
+	j, ok, err := st.Get(ctx, store.EntityReservation, p.rid, store.StepFixedCharges)
+	if err == nil && (!ok || j.Status == store.Done) {
+		return outNone
+	}
+	if err == nil {
+		j, err = st.Begin(ctx, j)
+	}
+	if err != nil {
+		p.issue(transform.SeverityError, field, "", err.Error())
+		return outFailed
+	}
+	have, err := p.opt.Cloud.ReservationFixedCharges(ctx, p.dstID)
+	if err != nil {
+		cause := p.scrub("fixed charges: read reservation " + p.dstID + ": " + err.Error())
+		p.issue(transform.SeverityError, field, "", cause+"; checked on the next run")
+		if _, err := st.Unknown(ctx, j, cause); err != nil {
+			p.issue(transform.SeverityError, field, "", err.Error())
+		}
+		return outUnfinished
+	}
+	for _, k := range have {
+		p.issue(transform.SeverityWarning, field, k.Code, fixedChargeLeft(k))
+	}
+	if _, err := st.Done(ctx, j, p.dstID); err != nil {
+		p.issue(transform.SeverityError, field, "", err.Error())
+		return outFailed
+	}
+	return outNone
+}
+
+// fixedChargeLeft is the warning for a charge OPERA Cloud holds and V5 does not.
+func fixedChargeLeft(k ohip.FixedChargeKey) string {
+	return fmt.Sprintf("fixed charge %s in OPERA Cloud is not in the V5 export; left as it is", fixedChargeText(k))
 }
 
 func fixedChargeText(k ohip.FixedChargeKey) string {

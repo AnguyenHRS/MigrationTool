@@ -76,6 +76,17 @@ type RestrictionResult struct {
 	BlockRestrictions []BlockRestrictionBody `json:"blockRestrictions"`
 	Restrictions      []RestrictionBody      `json:"restrictions"`
 	Skipped           []RestrictionSkip      `json:"skipped"`
+	// Openings are the dates V5 opened or cleared (phase 62f): the post names those it closed
+	// earlier and OPERA Cloud still holds. Nothing is built from them.
+	Openings []RestrictionOpening `json:"-"`
+}
+
+// RestrictionOpening is one opening or clear file: the block or rate plan (cloud code) it acts
+// on, "" for the hotel; the closing code it opens, "" for every kind (clear); its dates.
+type RestrictionOpening struct {
+	Block, Rate, Code string
+	Dates             []string
+	File              string
 }
 
 // RestrictionSkip names a file that gives no request and why.
@@ -150,6 +161,15 @@ type replay struct {
 	state  map[restrictionScope]map[string]map[string]int
 	reason map[int]string // file index -> why it gives no request (set while replaying)
 	ended  map[int]string // closing file index -> what removed its dates
+	opens  []openingEvent
+}
+
+// openingEvent is an opening or clear as read, its rate still the V5 code.
+type openingEvent struct {
+	scope restrictionScope
+	code  string
+	dates []string
+	file  string
 }
 
 // Restrictions replays the RAVR files and builds the bodies of the closings left. Codes that
@@ -166,6 +186,7 @@ func Restrictions(files []oxi.RavrFile, opt RestrictionOptions) (*RestrictionRes
 
 	out := &RestrictionResult{BlockRestrictions: []BlockRestrictionBody{}, Restrictions: []RestrictionBody{}, Skipped: []RestrictionSkip{}}
 	used := rp.build(b, opt, out)
+	out.Openings = rp.openings(opt)
 	for i, f := range sorted {
 		if used[i] {
 			continue
@@ -180,6 +201,22 @@ func Restrictions(files []oxi.RavrFile, opt RestrictionOptions) (*RestrictionRes
 		out.Skipped = append(out.Skipped, RestrictionSkip{File: filepath.Base(f.Path), Label: f.Ravr.Label, Reason: reason})
 	}
 	return out, b.ps
+}
+
+// openings gives the openings with cloud rate codes. A rate that does not map is left out
+// without a problem: an opening sends nothing, and no closing was ever posted on such a rate.
+func (rp *replay) openings(opt RestrictionOptions) []RestrictionOpening {
+	var out []RestrictionOpening
+	for _, o := range rp.opens {
+		rate := o.scope.rate
+		if rate != "" {
+			if rate = (&builder{res: opt.Resolver}).code(mapRatePlan, "", rate, SeverityError); rate == "" {
+				continue
+			}
+		}
+		out = append(out, RestrictionOpening{Block: o.scope.block, Rate: rate, Code: o.code, Dates: o.dates, File: o.file})
+	}
+	return out
 }
 
 // apply replays one file.
@@ -210,6 +247,7 @@ func (rp *replay) apply(b *builder, i int) {
 		rp.reason[i] = "no restriction code"
 		return
 	case v5 == ravrClearAll:
+		rp.opens = append(rp.opens, openingEvent{scope, "", dates, f.Path})
 		rp.reason[i] = "clear: " + rp.cancel(i, scope, "", dates)
 		return
 	}
@@ -225,6 +263,7 @@ func (rp *replay) apply(b *builder, i int) {
 		return
 	}
 	if closes, ok := restrictionOpens[cloud]; ok {
+		rp.opens = append(rp.opens, openingEvent{scope, closes, dates, f.Path})
 		rp.reason[i] = "open: " + rp.cancel(i, scope, closes, dates)
 		return
 	}

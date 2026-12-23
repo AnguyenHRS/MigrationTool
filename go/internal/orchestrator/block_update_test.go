@@ -609,7 +609,8 @@ func TestPostBlockLongerStartStatus(t *testing.T) {
 // TestPostBlockShorter: one night shorter in V5: the Initial, Actual and Pickup grids of the
 // night the block loses are read, its rooms set to 0 (OPERA refuses the dates otherwise), then
 // the dates. The second grid read looks for nights without rooms (phase 61c), the third compares
-// the rooms of the nights kept (phase 61d).
+// the rooms of the nights kept (phase 61d), the fourth looks for rooms V5 does not have (phase
+// 62f).
 func TestPostBlockShorter(t *testing.T) {
 	ctx, _, cloud, opt, id := blockUpdateRun(t)
 	grids, reads := len(cloud.gridBodies), cloud.blkUpd.gridReads
@@ -617,7 +618,7 @@ func TestPostBlockShorter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Blocks.Updated != 1 || cloud.blkUpd.end[id] != "2026-06-14" || cloud.blkUpd.gridReads != reads+3 {
+	if res.Blocks.Updated != 1 || cloud.blkUpd.end[id] != "2026-06-14" || cloud.blkUpd.gridReads != reads+4 {
 		t.Fatalf("counts %+v end %s reads %d %v", res.Blocks, cloud.blkUpd.end[id], cloud.blkUpd.gridReads-reads, errorsOf(res.Problems))
 	}
 	sent := newBodies(cloud, grids)

@@ -218,6 +218,28 @@ func (p *resPoster) resync(ctx context.Context, hash string) {
 	}
 }
 
+// recheckFixedCharges makes the fixed-charge step run again when the export changed although the
+// reservation request did not (phase 62f, R-04): the charges are not part of that request, so a
+// charge added, changed or removed alone was never seen. An export older than the one the step or
+// the reservation last used is left alone: it must not bring back what a newer one removed.
+func (p *resPoster) recheckFixedCharges(ctx context.Context, hash string) {
+	st, label := p.opt.Store, p.src.res.Label
+	j, ok, err := st.Get(ctx, store.EntityReservation, p.rid, store.StepFixedCharges)
+	if err == nil && (!ok || j.Status != store.Done || j.FileHash == hash || label > 0 && j.Label > label) {
+		return
+	}
+	var older bool
+	if err == nil {
+		_, older, err = olderThanCloud(ctx, st, store.EntityReservation, p.rid, label)
+	}
+	if err == nil && !older {
+		_, err = st.Requeue(ctx, store.EntityReservation, p.rid, store.StepFixedCharges, p.src.file, hash, label)
+	}
+	if err != nil {
+		p.issue(transform.SeverityError, "", "", store.StepFixedCharges+": "+err.Error())
+	}
+}
+
 // breakChangedShare separates the reservation from a share that is not the one V5 now has (user
 // decision 2026-11-02): the cloud share partner is another reservation than the V5 partner, or
 // V5 has no share any more. It runs inside the update, before the PUT, with combineShares on;

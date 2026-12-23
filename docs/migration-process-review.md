@@ -19,7 +19,7 @@ first, read back, and never repeat a create blindly. The gaps are at the edges o
 | R-21 | A definite block that gets longer in V5 gets nights without rooms, and later runs cannot repair it. **Fixed (phase 61c)** |
 | R-22, R-24 | A changed commission is refused every time; a wrong AR type is reported as changed. **Fixed (phase 62e)** |
 | R-23 | Definite blocks with pickups got a false warning that told the user to change the block. **Fixed (phase 61d)** |
-| R-04, R-10, R-11 | Something removed in V5 (a fixed charge, a room type, a closing) stays in OPERA Cloud, and the tool does not say so |
+| R-04, R-10, R-11 | Something removed in V5 (a fixed charge, a room type, a closing) stays in OPERA Cloud, and the tool does not say so. **Fixed (phase 62f): warnings** |
 
 - **Findings:** 3 High, 9 Medium, 12 Low (section 2). Of the 24 findings of 2026-11-21, two are closed (F-06 after
   this review), six are partly closed and sixteen are open (section 5).
@@ -103,6 +103,9 @@ person must notice and correct it. **Low** = clarity, upkeep or a rare case.
   notes, memberships and documents give a warning.
 - **Proposed fix:** read the fixed charges also when the export has none, and warn for each one V5 no longer has.
   Test the restriction and the nationality on UAT the same way before changing the profile update.
+- **Fix built (2026-12-23, phase 62f):** a removed charge is a warning. Also found: a charge added or changed alone was never seen
+  (the file went to Success). Both are handled now. Proven on HRSSG-UAT (runs `20261223-164530` and `-164536`). Routing
+  instructions may have the same gap: not tested.
 
 ### R-05 Low: a room taken off a reservation in V5 is still sent
 
@@ -153,6 +156,8 @@ person must notice and correct it. **Low** = clarity, upkeep or a rare case.
 - **Not known:** whether V5 sends a removed room type as a row with 0 rooms (then it works) or leaves it out.
   A V5 export of such a block settles it (section 8, Q3).
 - **Proposed fix:** warn when the cloud grid holds rooms on a type or night that V5 does not send.
+- **Fix built (2026-12-23, phase 62f):** as proposed. Proven on HRSSG-UAT (run `20261223-162725`): a night left out of RVA100527X is
+  named. Q3 is still open: how V5 exports a removed room type.
 
 ### R-11 Medium: a rate or block reopened in V5 after the first load stays closed in OPERA Cloud
 
@@ -163,6 +168,7 @@ person must notice and correct it. **Low** = clarity, upkeep or a rare case.
   2026-10-25). The gap is that the job store knows which closings **the tool itself** posted, and still says nothing.
 - **Effect:** a rate the hotel sells again in V5 cannot be sold in OPERA Cloud, and nobody is told.
 - **Proposed fix:** warn when an opening covers dates of a closing the job store shows as posted by the tool.
+- **Fix built (2026-12-23, phase 62f):** as proposed, after reading OPERA Cloud. Proven on HRSSG-UAT (run `20261223-162736`).
 
 ### R-12 Low: a restriction is marked done on the HTTP answer alone
 
@@ -771,7 +777,7 @@ out of order 1–2 Nov 2027 and out of service 5–6 Nov 2027. Room 0109 was set
 4. ~~F-06, the ledger comparison in the Verify gate.~~ Built and checked in the app on UAT (phases 62b, 62c). ~~R-02~~, an amount
    that changed, is built and proven on UAT (phase 62a).
 5. ~~R-13, the business date in the dry run.~~ Built and checked on UAT (phase 62d).
-6. ~~R-22 and R-24~~ (built and proven on UAT, phase 62e), then R-04, R-10 and R-11: say when something removed in V5 stays in OPERA Cloud. ~~R-23~~ is built and proven on
+6. ~~R-22 and R-24~~ (built and proven on UAT, phase 62e), ~~R-04, R-10 and R-11~~ (built and proven on UAT, phase 62f). ~~R-23~~ is built and proven on
    UAT (phase 61d).
 7. F-01 to F-03: the in-house comparison in the Verify gate.
 

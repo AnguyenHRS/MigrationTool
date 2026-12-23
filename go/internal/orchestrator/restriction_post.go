@@ -155,6 +155,9 @@ func postRestrictions(ctx context.Context, files []oxi.RavrFile, hashes *fileHas
 		}
 		opt.Log("restriction %s: %s", it.key, outcomeName(o))
 	}
+	if ctx.Err() == nil {
+		issues = append(issues, reopenedClosings(ctx, res.Openings, items, opt)...)
+	}
 	return counts, issues
 }
 

@@ -309,6 +309,11 @@ func postBlock(ctx context.Context, src blockSource, hash string, opt PostOption
 			if so := p.steps(ctx, id, body); so != outSkipped && so != outNone && so != outCreated {
 				return so
 			}
+			if o == outMatched { // the hotel's block, or one posted before: more rooms than V5 has?
+				if err := p.warnRemovedRooms(ctx, id, body); err != nil {
+					p.issue(transform.SeverityWarning, "InventoryBlocks", "", "block "+src.code+" ("+id+"): rooms not in the V5 export not checked: "+store.Scrub(err.Error()))
+				}
+			}
 		}
 		return o
 	}()

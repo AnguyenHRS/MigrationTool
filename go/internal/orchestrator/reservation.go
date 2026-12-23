@@ -143,6 +143,8 @@ func postReservation(ctx context.Context, src reservationSource, rid, hash strin
 	if p.dstID != "" {
 		if p.out.profile == outUpdated && !p.resend {
 			p.resync(ctx, hash) // a re-send (phase 47) leaves done routing and fixed charges done
+		} else if opt.UpdateChanged && !p.cancelling() && (p.out.profile == outSkipped || p.out.profile == outUpdated) {
+			p.recheckFixedCharges(ctx, hash)
 		}
 		p.out.routing = p.routing(ctx, hash)
 		if p.out.routing != outNone {
