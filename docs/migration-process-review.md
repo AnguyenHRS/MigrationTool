@@ -88,6 +88,7 @@ person must notice and correct it. **Low** = clarity, upkeep or a rare case.
   with dirty answered Done, "set to Dirty by an earlier run", and sent nothing. The room is still Inspected.
 - **Proposed fix:** decide on the status OPERA Cloud has now. If a hotel change must be protected, show a
   warning with both statuses instead of Done.
+- **Fix built (2026-12-24, phase 62h):** the warning, not a second post (user, Q1). Checked on HRSSG-UAT, reads only: room 0109 (run `20261224-110403`).
 
 ### R-04 Medium: some values removed in V5 stay in OPERA Cloud after an update, and nothing says so
 
@@ -783,7 +784,7 @@ out of order 1–2 Nov 2027 and out of service 5–6 Nov 2027. Room 0109 was set
 
 **Questions only you can answer:**
 
-- **Q1 (R-03)** May the room status utility set a room again when its status changed in OPERA Cloud since? *Suggestion:* yes.
+- **Q1 (R-03)** Answered and built (2026-12-24, phase 62h): no; the tool warns with both statuses and sends nothing.
 - **Q2 (R-05)** When V5 takes a room off a reservation, should OPERA Cloud lose the room too? *Suggestion:* yes, after one UAT test.
 - **Q3 (R-10)** How does V5 export a room type removed from a block: 0 rooms, or no row? A sample settles it.
 - **Q4 (R-15)** HRSSG: which `migrationPaymentMethod` replaces DBF? Should GPRO/GTEN/GDEF go back into the mapping?

@@ -33,8 +33,10 @@ type Cloud interface {
 
 // CheckRoomStatus decides each row: the V5 status code must be known, the room must resolve
 // through RoomsMapping.json to a room OPERA Cloud has (rooms = nil: no mapping file, same room
-// only), and a room may appear once. A room already in the status, or set to it by an earlier
-// run (earlier), is Done; a room out of order or out of service in OPERA Cloud is left alone.
+// only), and a room may appear once. A room already in the status is Done; a room out of order
+// or out of service in OPERA Cloud is left alone. A room set to the status by an earlier run
+// (earlier) that OPERA Cloud now shows otherwise is not sent again: a warning with both statuses
+// (phase 62h).
 // The file must hold one hotel (RESORT).
 func CheckRoomStatus(rows []csvin.Row, rooms *mapping.File, cloud map[string]ohip.RoomHK, earlier func(room, status string) bool) ([]Result, error) {
 	if err := oneResort(rows); err != nil {
@@ -90,7 +92,8 @@ func checkRoom(r *Result, rooms *mapping.File, inCloud func(string) bool, cloud 
 	case now.Status == r.Target:
 		r.Status, r.Problem = Done, "already "+r.Target+" in OPERA Cloud"
 	case earlier != nil && earlier(r.Room, r.Target):
-		r.Status, r.Problem = Done, "set to "+r.Target+" by an earlier run"
+		r.Status, r.Severity, r.Shown = Ignore, "warning", true
+		r.Problem = fmt.Sprintf("set to %s by an earlier run; OPERA Cloud now says %s: not sent again, change it in OPERA Cloud if needed", r.Target, now.Status)
 	}
 }
 

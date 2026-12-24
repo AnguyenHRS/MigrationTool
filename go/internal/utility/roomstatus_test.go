@@ -63,7 +63,7 @@ func TestCheckRoomStatus(t *testing.T) {
 		"H,9999,DI\n" + // room not in the cloud
 		"H,V5A,IP\n" + // mapped to 0105: Ready
 		"H,0105,PU\n" + // 0105 again
-		"H,0106,PU\n" + // set by an earlier run: Done
+		"H,0106,PU\n" + // set by an earlier run, changed since: warning, not sent
 		"H,,DI\n"
 	rooms := map[string]ohip.RoomHK{
 		"0101": {Status: "Clean"}, "0102": {Status: "Clean"}, "0103": {Status: "OutOfOrder"},
@@ -91,7 +91,7 @@ func TestCheckRoomStatus(t *testing.T) {
 		{Error, "", "Dirty", `room "9999" is not in OPERA Cloud`},
 		{Ready, "0105", "Inspected", ""},
 		{Error, "0105", "Pickup", "also on line 7"},
-		{Done, "0106", "Pickup", "earlier run"},
+		{Ignore, "0106", "Pickup", "set to Pickup by an earlier run; OPERA Cloud now says Dirty: not sent again"},
 		{Error, "", "Dirty", "ROOM is empty"},
 	}
 	for i, w := range want {
@@ -99,6 +99,10 @@ func TestCheckRoomStatus(t *testing.T) {
 		if r.Status != w.status || r.Room != w.room || r.Target != w.target || !strings.Contains(r.Problem, w.problem) {
 			t.Errorf("line %d: %+v, want %+v", r.Line, r, w)
 		}
+	}
+	// Only the changed room is shown without asking; the room out of order stays hidden.
+	if got[7].Severity != "warning" || !got[7].Shown || got[2].Shown {
+		t.Errorf("warnings: %+v %+v", got[7], got[2])
 	}
 	calls := PlanRoomStatus(got)
 	if fmt.Sprint(calls) != "[{Dirty [0101]} {Inspected [0105]}]" {
@@ -189,20 +193,22 @@ func TestPostRoomStatus(t *testing.T) {
 		t.Errorf("job %+v", j)
 	}
 
-	// Re-run: nothing is sent (the stuck room's job is done: the hotel fixes it by hand).
+	// Re-run: nothing is sent; the stuck room's job is done but OPERA Cloud shows another
+	// status, so it is warned about (the hotel fixes it by hand).
 	cloud.puts = nil
-	if _, sum = post(); len(cloud.puts) != 0 || sum != (Summary{Done: 4}) {
+	if rs, sum = post(); len(cloud.puts) != 0 || sum != (Summary{Done: 3, Ignored: 1}) || !rs[3].Shown {
 		t.Errorf("re-run puts %v summary %+v", cloud.puts, sum)
 	}
 
 	// A refused call fails its rooms (housekeeping changed 0101 back meanwhile, but the done
-	// job means it is not sent again: re-runs never overwrite the hotel's later changes).
+	// job means it is not sent again and is warned about: re-runs never overwrite the hotel's
+	// later changes).
 	cloud.rooms["0101"] = ohip.RoomHK{Status: "Clean"}
 	cloud.rooms["0102"] = ohip.RoomHK{Status: "Inspected"}
 	csv = "RESORT,ROOM,ROOM_STATUS\nH,0101,DI\nH,0102,CL\n"
 	cloud.refuse, cloud.puts = errors.New("HTTP 400"), nil
 	rs, sum = post()
-	if fmt.Sprint(cloud.puts) != "[Clean:0102]" || sum != (Summary{Done: 1, Failed: 1}) || rs[1].Status != Failed {
+	if fmt.Sprint(cloud.puts) != "[Clean:0102]" || sum != (Summary{Ignored: 1, Failed: 1}) || rs[0].Status != Ignore || !rs[0].Shown || rs[1].Status != Failed {
 		t.Errorf("refused: puts %v summary %+v rows %+v", cloud.puts, sum, rs)
 	}
 }

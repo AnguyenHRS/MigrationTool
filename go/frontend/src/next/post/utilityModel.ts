@@ -10,8 +10,14 @@ export type LineFilter = 'all' | 'problems' | 'send'
 
 // isWarningLine: an Ignore line is left out on purpose (severity warning). It is hidden until
 // "Show warnings (N)", then shown last in the weak style (phase 23b). A Ready line with a note
-// is sent, so it is never hidden.
-export const isWarningLine = (r: Row) => r.status === 'Ignore'
+// is sent, so it is never hidden; neither is a room changed in OPERA Cloud since (phase 62h).
+export const isWarningLine = (r: Row) => r.status === 'Ignore' && !r.shown
+
+// changedText counts the rooms an earlier run set that OPERA Cloud now shows otherwise.
+export function changedText(rows: Row[] | undefined): string {
+  const n = (rows ?? []).filter((r) => r.shown).length
+  return n ? '; ' + (n === 1 ? '1 room' : n + ' rooms') + ' changed in OPERA Cloud since an earlier run, not sent (see Details)' : ''
+}
 
 // shownLines filters the lines table: errors, waiting (Pending) and the rest in line order,
 // the warning lines only with showWarnings and after the others.

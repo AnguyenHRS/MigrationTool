@@ -12,7 +12,7 @@ import { App, errorText, EventsOn, failure, output, Result } from '../../api'
 import type { config, ui } from '../../wailsjs/go/models'
 import { badge, CmpOut, cmpBadge, cmpOrder, cmpValue, ledgerKinds, money, order, reportExt, reportTitle, roomReport, Row, RunOut, UtilityInfo } from '../../utilities'
 import { Attention, Disclose, Hint, Pill, StoreNotice } from '../parts'
-import { countRows, errorGroups, fixText, isWarningLine, linesText, outcome, shownLines, situation, type LineFilter } from './utilityModel'
+import { changedText, countRows, errorGroups, fixText, isWarningLine, linesText, outcome, shownLines, situation, type LineFilter } from './utilityModel'
 import { arTemplateValues } from './resolveModel'
 
 function runText(r: ui.LastRun): string {
@@ -214,7 +214,7 @@ export default function UtilityStep(props: {
     }
   }
   const shown = useMemo(() => shownLines(rows, filter, showWarnings), [rows, filter, showWarnings])
-  const warningLines = counts.Ignore ?? 0
+  const warningLines = (rows ?? []).filter(isWarningLine).length
   const groups = useMemo(() => errorGroups(rows), [rows])
   const toSend = counts.Ready ?? 0
   const cmpDiff = (cmp?.rows ?? []).filter((r) => r.status !== 'Match' && r.status !== 'Ignored')
@@ -300,13 +300,13 @@ export default function UtilityStep(props: {
               <Pill tone={sit === 'ready' ? 'ok' : sit === 'errors' || (sit === 'posted' && (last?.summary.failed ?? 0) > 0) ? 'bad' : sit === 'stale' ? 'warn' : 'ok'}>
                 {sit === 'ready' ? 'Ready' : sit === 'posted' ? 'Posted' : sit === 'errors' ? 'Errors' : sit === 'stale' ? 'Changed' : 'Done'}
               </Pill>
-              <span>{outcome(sit, counts, last, whatWaits)}</span>
+              <span>{outcome(sit, counts, last, whatWaits) + (sit === 'posted' ? '' : changedText(rows))}</span>
             </div>
             {sit === 'ready' && (
               <>
                 {codeBox}
                 <div className="n-row">
-                  <button type="button" className="n-btn primary" onClick={() => post('all')} disabled={!codeOK || !canPost} title={codeOK ? 'Each line is read back from OPERA Cloud. A line set by an earlier run is not sent again.' : 'Type the hotel code first'}>
+                  <button type="button" className="n-btn primary" onClick={() => post('all')} disabled={!codeOK || !canPost} title={codeOK ? (kind === 'room-status' ? '' : 'Each line is read back from OPERA Cloud. ') + 'A line set by an earlier run is not sent again.' : 'Type the hotel code first'}>
                     {'Post ' + toSend + (toSend === 1 ? ' line' : ' lines')}
                   </button>
                   {checkBtn(false)}

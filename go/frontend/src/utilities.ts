@@ -15,6 +15,7 @@ export interface Row {
   reservation?: string
   room?: string
   severity?: string
+  shown?: boolean // an Ignore line shown without asking (room status, phase 62h)
   status: 'Ready' | 'Error' | 'Done' | 'Ignore' | 'Changed' | 'Failed' | 'Waiting' | 'Differs'
   target?: string
 }

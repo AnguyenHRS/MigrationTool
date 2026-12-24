@@ -580,7 +580,7 @@ func (k *roomStatusKind) check(ctx context.Context) ([]utility.Result, error) {
 	}
 	k.cloud = cloud
 	// A room set by an earlier run (a done job) is never sent again, even when the hotel
-	// changed it since.
+	// changed it since: the check then warns with both statuses (phase 62h).
 	var earlier func(room, status string) bool
 	if k.st != nil {
 		earlier = func(room, status string) bool {

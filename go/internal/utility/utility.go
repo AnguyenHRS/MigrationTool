@@ -44,8 +44,10 @@ type Result struct {
 	Reservation string `json:"reservation,omitempty"`
 	Room        string `json:"room,omitempty"` // the cloud room
 	Severity    string `json:"severity,omitempty"`
-	Status      string `json:"status"`
-	Target      string `json:"target,omitempty"` // the cloud value it gets (the housekeeping status)
+	// Shown: an Ignore line the screen shows without asking (room status, phase 62h).
+	Shown  bool   `json:"shown,omitempty"`
+	Status string `json:"status"`
+	Target string `json:"target,omitempty"` // the cloud value it gets (the housekeeping status)
 }
 
 // Summary counts the outcomes of a dry run or a post. Fields are in sorted key order.
